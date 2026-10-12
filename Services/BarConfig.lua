@@ -90,12 +90,13 @@ ornaments.sprites["v3-screen2-gryphon-right"] = {path="Interface\\AddOns\\BootyL
 ornaments.sprites["v2-screen1-decoration-statue"] = {path="Interface\\AddOns\\BootyLib\\Assets\\Ornaments\\v2-screen1-decoration-statue",width=242,height=188,right=0.9453125,bottom=0.734375}
 ornaments.sprites["v4-screen3-decoration-bottom-left"] = {path="Interface\\AddOns\\BootyLib\\Assets\\Ornaments\\v4-screen3-decoration-bottom-left",width=355,height=239,right=0.693359375,bottom=0.93359375}
 ornaments.sprites["v4-screen3-decoration-bottom-right"] = {path="Interface\\AddOns\\BootyLib\\Assets\\Ornaments\\v4-screen3-decoration-bottom-right",width=353,height=238,right=0.689453125,bottom=0.9296875}
-ornaments.sprites["v6-screen1-action-bottom-wing-left"] = {path="Interface\\AddOns\\BootyLib\\Assets\\Ornaments\\v6-screen1-action-bottom-wing-left",width=695,height=188,right=0.6787109375,bottom=0.734375}
-ornaments.sprites["v6-screen1-action-bottom-wing-right"] = {path="Interface\\AddOns\\BootyLib\\Assets\\Ornaments\\v6-screen1-action-bottom-wing-right",width=800,height=180,right=0.78125,bottom=0.703125}
+ornaments.sprites["v6-screen1-action-bottom-wing-left"] = {path="Interface\\AddOns\\BootyLib\\Assets\\Ornaments\\v6-screen1-action-bottom-wing-left",width=871,height=187,right=0.8505859375,bottom=0.73046875}
+ornaments.sprites["v6-screen1-action-bottom-wing-right"] = {path="Interface\\AddOns\\BootyLib\\Assets\\Ornaments\\v6-screen1-action-bottom-wing-right",width=970,height=181,right=0.947265625,bottom=0.70703125}
 ornaments.sprites["v6-screen3-action-ornament-left"] = {path="Interface\\AddOns\\BootyLib\\Assets\\Ornaments\\v6-screen3-action-ornament-left",width=212,height=195,right=0.828125,bottom=0.76171875}
 ornaments.sprites["v6-screen3-action-ornament-right"] = {path="Interface\\AddOns\\BootyLib\\Assets\\Ornaments\\v6-screen3-action-ornament-right",width=212,height=216,right=0.828125,bottom=0.84375}
 ornaments.sprites["v6-screen3-xp-ornament-left"] = {path="Interface\\AddOns\\BootyLib\\Assets\\Ornaments\\v6-screen3-xp-ornament-left",width=296,height=196,right=0.578125,bottom=0.765625}
 ornaments.sprites["v6-screen3-xp-ornament-right"] = {path="Interface\\AddOns\\BootyLib\\Assets\\Ornaments\\v6-screen3-xp-ornament-right",width=221,height=164,right=0.86328125,bottom=0.640625}
+ornaments.sprites["v6-screen1-chat-ornament-top"] = {path="Interface\\AddOns\\BootyLib\\Assets\\Ornaments\\v6-screen1-chat-ornament-top",width=59,height=118,right=0.921875,bottom=0.921875}
 ornaments.sprites["v2-previous-decoration-left"] = {path="Interface\\AddOns\\BootyLib\\Assets\\Ornaments\\v2-previous-decoration-left",width=115,height=137,right=0.8984375,bottom=0.53515625}
 ornaments.sprites["v2-previous-decoration-right"] = {path="Interface\\AddOns\\BootyLib\\Assets\\Ornaments\\v2-previous-decoration-right",width=115,height=137,right=0.8984375,bottom=0.53515625}
 ornaments.sprites["v3-screen1-decoration-left"] = {path="Interface\\AddOns\\BootyLib\\Assets\\Ornaments\\v3-screen1-decoration-left",width=186,height=189,right=0.7265625,bottom=0.73828125}
@@ -110,18 +111,17 @@ ornaments.sprites["v4-screen2-decoration-side-left"] = {path="Interface\\AddOns\
 ornaments.sprites["v4-screen2-decoration-side-right"] = {path="Interface\\AddOns\\BootyLib\\Assets\\Ornaments\\v4-screen2-decoration-side-right",width=139,height=167,right=0.54296875,bottom=0.65234375}
 ornaments.sprites["v4-screen2-decoration-bottom-left"] = {path="Interface\\AddOns\\BootyLib\\Assets\\Ornaments\\v4-screen2-decoration-bottom-left",width=233,height=135,right=0.91015625,bottom=0.52734375}
 ornaments.sprites["v4-screen2-decoration-bottom-right"] = {path="Interface\\AddOns\\BootyLib\\Assets\\Ornaments\\v4-screen2-decoration-bottom-right",width=228,height=137,right=0.890625,bottom=0.53515625}
-ornaments.sprites["v6-screen1-action-ornament-top"] = {path="Interface\\AddOns\\BootyLib\\Assets\\Ornaments\\v6-screen1-action-ornament-top",width=1024,height=90,right=1,bottom=0.703125}
-ornaments.sprites["v6-screen1-action-ornament-bottom"] = {path="Interface\\AddOns\\BootyLib\\Assets\\Ornaments\\v6-screen1-action-ornament-bottom",width=182,height=54,right=0.7109375,bottom=0.84375}
-ornaments.sprites["v6-screen3-action-ornament-top"] = {path="Interface\\AddOns\\BootyLib\\Assets\\Ornaments\\v6-screen3-action-ornament-top",width=429,height=92,right=0.837890625,bottom=0.71875}
-ornaments.sprites["v6-screen1-chat-ornament-top"] = {path="Interface\\AddOns\\BootyLib\\Assets\\Ornaments\\v6-screen1-chat-ornament-top",width=59,height=118,right=0.921875,bottom=0.921875}
-ornaments.sprites["v6-screen2-chat-ornament-top"] = {path="Interface\\AddOns\\BootyLib\\Assets\\Ornaments\\v6-screen2-chat-ornament-top",width=44,height=23,right=0.6875,bottom=0.71875}
-ornaments.sprites["v5-moon-ornament-top"] = {path="Interface\\AddOns\\BootyLib\\Assets\\Ornaments\\v5-moon-ornament-top",width=143,height=49,right=0.55859375,bottom=0.765625}
-ornaments.sprites["v5-moon-ornament-bottom"] = {path="Interface\\AddOns\\BootyLib\\Assets\\Ornaments\\v5-moon-ornament-bottom",width=456,height=85,right=0.890625,bottom=0.6640625}
+ornaments.sprites["v6-screen1-action-ornament-top"] = {path="Interface\\AddOns\\BootyLib\\Assets\\Ornaments\\v6-screen1-action-ornament-top",width=1024,height=83,right=1,bottom=0.6484375}
+ornaments.sprites["v6-screen1-action-ornament-bottom"] = {path="Interface\\AddOns\\BootyLib\\Assets\\Ornaments\\v6-screen1-action-ornament-bottom",width=723,height=183,right=0.7060546875,bottom=0.71484375}
+ornaments.sprites["v6-screen3-action-ornament-top"] = {path="Interface\\AddOns\\BootyLib\\Assets\\Ornaments\\v6-screen3-action-ornament-top",width=1024,height=198,right=1,bottom=0.7734375}
+ornaments.sprites["v6-screen2-chat-ornament-top"] = {path="Interface\\AddOns\\BootyLib\\Assets\\Ornaments\\v6-screen2-chat-ornament-top",width=45,height=24,right=0.703125,bottom=0.75}
+ornaments.sprites["v5-moon-ornament-top"] = {path="Interface\\AddOns\\BootyLib\\Assets\\Ornaments\\v5-moon-ornament-top",width=1024,height=63,right=1,bottom=0.984375}
+ornaments.sprites["v5-moon-ornament-bottom"] = {path="Interface\\AddOns\\BootyLib\\Assets\\Ornaments\\v5-moon-ornament-bottom",width=1024,height=98,right=1,bottom=0.765625}
 ornaments.sprites["v4-screen3-decoration-top-centre"] = {path="Interface\\AddOns\\BootyLib\\Assets\\Ornaments\\v4-screen3-decoration-top-centre",width=767,height=202,right=0.7490234375,bottom=0.7890625}
-ornaments.sprites["v3-screen4-crystal-top-centre"] = {path="Interface\\AddOns\\BootyLib\\Assets\\Ornaments\\v3-screen4-crystal-top-centre",width=84,height=53,right=0.65625,bottom=0.828125}
+ornaments.sprites["v3-screen4-crystal-top-centre"] = {path="Interface\\AddOns\\BootyLib\\Assets\\Ornaments\\v3-screen4-crystal-top-centre",width=82,height=43,right=0.640625,bottom=0.671875}
 ornaments.sprites["v4-screen1-decoration-top-crystal"] = {path="Interface\\AddOns\\BootyLib\\Assets\\Ornaments\\v4-screen1-decoration-top-crystal",width=131,height=52,right=0.51171875,bottom=0.8125}
 ornaments.sprites["v4-screen3-decoration-bottom-small-top"] = {path="Interface\\AddOns\\BootyLib\\Assets\\Ornaments\\v4-screen3-decoration-bottom-small-top",width=151,height=48,right=0.58984375,bottom=0.75}
-ornaments.sprites["v4-screen3-decoration-bottom-small-bottom"] = {path="Interface\\AddOns\\BootyLib\\Assets\\Ornaments\\v4-screen3-decoration-bottom-small-bottom",width=133,height=78,right=0.51953125,bottom=0.609375}
+ornaments.sprites["v4-screen3-decoration-bottom-small-bottom"] = {path="Interface\\AddOns\\BootyLib\\Assets\\Ornaments\\v4-screen3-decoration-bottom-small-bottom",width=86,height=66,right=0.671875,bottom=0.515625}
 ornaments.sprites["v2-screen2-decoration-centre"] = {path="Interface\\AddOns\\BootyLib\\Assets\\Ornaments\\v2-screen2-decoration-centre",width=301,height=154,right=0.587890625,bottom=0.6015625}
 ornaments.sprites["v3-screen3-decoration-bottom-lion"] = {path="Interface\\AddOns\\BootyLib\\Assets\\Ornaments\\v3-screen3-decoration-bottom-lion",width=601,height=131,right=0.5869140625,bottom=0.51171875}
 ornaments.sprites["v3-screen4-decoration-bottom-centre"] = {path="Interface\\AddOns\\BootyLib\\Assets\\Ornaments\\v3-screen4-decoration-bottom-centre",width=321,height=146,right=0.626953125,bottom=0.5703125}
@@ -142,6 +142,8 @@ ornaments.side["natureHeads"] = {left="v6-screen3-action-ornament-left",right="v
 table.insert(ornaments.sideChoices,{value="natureHeads",text="Nature animal heads"}); ornaments.sideValues["natureHeads"]=true
 ornaments.side["natureXP"] = {left="v6-screen3-xp-ornament-left",right="v6-screen3-xp-ornament-right",height=64,mirrorLeft=false,mirrorRight=false}
 table.insert(ornaments.sideChoices,{value="natureXP",text="Nature XP ornaments"}); ornaments.sideValues["natureXP"]=true
+ornaments.side["chatCrystal"] = {left="v6-screen1-chat-ornament-top",right="v6-screen1-chat-ornament-top",height=128,mirrorLeft=false,mirrorRight=true}
+table.insert(ornaments.sideChoices,{value="chatCrystal",text="Tall azure crystal"}); ornaments.sideValues["chatCrystal"]=true
 ornaments.side["bannersSteel"] = {left="v2-previous-decoration-left",right="v2-previous-decoration-right",height=128,mirrorLeft=false,mirrorRight=false}
 table.insert(ornaments.sideChoices,{value="bannersSteel",text="Side banners - steel"}); ornaments.sideValues["bannersSteel"]=true
 ornaments.side["bannersSpiked"] = {left="v3-screen1-decoration-left",right="v3-screen1-decoration-right",height=128,mirrorLeft=false,mirrorRight=false}
@@ -162,13 +164,11 @@ ornaments.centre["azureLower"] = {sprite="v6-screen1-action-ornament-bottom",wid
 table.insert(ornaments.centreChoices,{value="azureLower",text="Azure crystal - lower"}); ornaments.centreValues["azureLower"]=true
 ornaments.centre["natureMoon"] = {sprite="v6-screen3-action-ornament-top",width=240}
 table.insert(ornaments.centreChoices,{value="natureMoon",text="Nature moon and vines"}); ornaments.centreValues["natureMoon"]=true
-ornaments.centre["chatCrystal"] = {sprite="v6-screen1-chat-ornament-top",width=65}
-table.insert(ornaments.centreChoices,{value="chatCrystal",text="Tall azure crystal"}); ornaments.centreValues["chatCrystal"]=true
 ornaments.centre["chatGold"] = {sprite="v6-screen2-chat-ornament-top",width=60}
 table.insert(ornaments.centreChoices,{value="chatGold",text="Small gold crest"}); ornaments.centreValues["chatGold"]=true
-ornaments.centre["moonUpper"] = {sprite="v5-moon-ornament-top",width=150}
+ornaments.centre["moonUpper"] = {sprite="v5-moon-ornament-top",width=700}
 table.insert(ornaments.centreChoices,{value="moonUpper",text="Moon - upper"}); ornaments.centreValues["moonUpper"]=true
-ornaments.centre["moonLower"] = {sprite="v5-moon-ornament-bottom",width=280}
+ornaments.centre["moonLower"] = {sprite="v5-moon-ornament-bottom",width=700}
 table.insert(ornaments.centreChoices,{value="moonLower",text="Moon - lower with leaves"}); ornaments.centreValues["moonLower"]=true
 ornaments.centre["twoLions"] = {sprite="v4-screen3-decoration-top-centre",width=320}
 table.insert(ornaments.centreChoices,{value="twoLions",text="Two lions and W"}); ornaments.centreValues["twoLions"]=true
@@ -192,3 +192,4 @@ ornaments.centre["bannerPlayer"] = {sprite="v4-screen1-player-decoration-banner"
 table.insert(ornaments.centreChoices,{value="bannerPlayer",text="Banner - dark cloth"}); ornaments.centreValues["bannerPlayer"]=true
 ornaments.centre["bannerShield"] = {sprite="v4-screen2-player-decoration-banner",width=75}
 table.insert(ornaments.centreChoices,{value="bannerShield",text="Banner - gold edge"}); ornaments.centreValues["bannerShield"]=true
+ornaments.centre.chatCrystal = {sprite="v6-screen1-chat-ornament-top",width=65}; ornaments.centreValues.chatCrystal=true

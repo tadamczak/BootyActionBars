@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-dev.48 — 2026-10-12
+
+- Place ornaments above button labels; offer mirrored Tall azure crystal sides and expanded Moon rails with repaired artwork.
+
 ## 0.1.0-dev.47 — 2026-10-12
 
 - Use corrected ornament cutouts and fit the expanded Azure upper rail to a 600-unit default width; preserve existing style selections and position/scale settings.

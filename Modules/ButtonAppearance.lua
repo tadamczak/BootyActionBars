@@ -428,7 +428,8 @@ local function Decorations(view, style, repair)
     if NativeLayout.HasOrnaments(scene) or scene.nativeBorder then
         scene.strata, scene.level = "MEDIUM", math.max(view.frame:GetFrameLevel(),group and group.level or 0)
         for _, button in ipairs(buttons) do
-            scene.level = math.max(scene.level, button:GetFrameLevel(), button.cooldown:GetFrameLevel())
+            scene.level = math.max(scene.level, button:GetFrameLevel(), button.cooldown:GetFrameLevel(),
+                button.cooldownTextHolder and button.cooldownTextHolder:GetFrameLevel() or 0)
         end
         scene.level = scene.level + 1
     else scene.strata, scene.level = nil, nil end

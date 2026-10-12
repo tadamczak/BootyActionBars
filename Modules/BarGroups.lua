@@ -19,7 +19,10 @@ local function Decoration(view,descriptor)
 end
 local function Level(view)
     local level=view.frame:GetFrameLevel()
-    for _,button in ipairs(view.layoutButtons or view.buttons or {}) do level=math.max(level,button:GetFrameLevel(),button.cooldown and button.cooldown:GetFrameLevel() or 0) end
+    for _,button in ipairs(view.layoutButtons or view.buttons or {}) do
+        level=math.max(level,button:GetFrameLevel(),button.cooldown and button.cooldown:GetFrameLevel() or 0,
+            button.cooldownTextHolder and button.cooldownTextHolder:GetFrameLevel() or 0)
+    end
     for _,record in ipairs(view.records or {}) do level=math.max(level,record.frame:GetFrameLevel()) end
     return level
 end

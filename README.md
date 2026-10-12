@@ -81,6 +81,8 @@ Select **Pet Bar** or **Forms / stances** and check **Show Pet Bar** or **Show F
 
 In the bar editor’s **Decoration** section, enable **Show bar border** and choose **Bar border texture**: native, steel, Alliance dark metal, crystal gold, banner gold, moon blue, azure crystal or nature silver. **Border scale** adjusts its thickness. The selector also applies to utility bars and merged groups.
 
-Side ornaments additionally include azure wings, nature animal heads and XP ornaments. Upper/lower ornaments include azure crystals, a moon with vines, a tall crystal and a small gold crest. Use the existing scale and horizontal/vertical controls. Requires BootyLib dev.42 or newer.
+Side ornaments additionally include azure wings, nature animal heads and XP ornaments. Upper/lower ornaments include azure crystals, a moon with vines and a small gold crest. Use the existing scale and horizontal/vertical controls. Requires BootyLib dev.42 or newer.
 
 Azure crystal – upper includes the full rail with downturned ends (600-unit base width); use its existing scale and position controls to fit your bar. Nature XP, Azure wings, lions, long banners and drapery use refined cutouts.
+
+Tall azure crystal is available in Side ornaments, with a mirrored right side. Existing profiles using it at the top/bottom keep their saved appearance until changed. Moon upper/lower include wide rails with fading ends (700-unit base width). Decorations cover overlapping key bindings, stack counts, macro names and cooldown text. Requires BootyLib dev.46 or newer for the repaired textures.
