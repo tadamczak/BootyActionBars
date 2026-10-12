@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-dev.47 — 2026-10-12
+
+- Use corrected ornament cutouts and fit the expanded Azure upper rail to a 600-unit default width; preserve existing style selections and position/scale settings.
+
 ## 0.1.0-dev.46 — 2026-10-12
 
 - Select seven extracted bar border textures; add azure wings/crystals, nature heads, XP ornaments and moon with existing scale and position controls.
