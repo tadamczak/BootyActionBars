@@ -79,7 +79,7 @@ Select **Pet Bar** or **Forms / stances** and check **Show Pet Bar** or **Show F
 
 **Button appearance** places Show button border and Show button background together. **Button radius** and separate **Border radius** range0–50; maximum gives a circle. Hover radius has the same range and fits the circular button. **Text** groups font, size, color and opacity for title, keybinding, item count and macro name. **Original font** restores the font inherited when the label was created, so it can match Game default. Native macro/cooldown labels use Friz Quadrata; choosing that same face can produce an identical font. Native hotkey/count labels use Arial.
 
-In the bar editor’s **Decoration** section, enable **Show bar border** and choose **Bar border texture**: native, steel, Alliance dark metal, crystal gold, banner gold, moon blue, azure crystal or nature silver. **Border scale** adjusts its thickness. The selector also applies to utility bars and merged groups.
+In the bar editor’s **Decoration** section, enable **Show bar border** and choose **Bar border texture**: native, steel, Alliance dark metal, crystal gold, banner gold, moon blue, azure crystal, nature silver or Fine gold rail. **Border scale** adjusts its thickness. The selector also applies to utility bars and merged groups.
 
 Side ornaments additionally include azure wings, nature animal heads and XP ornaments. Upper/lower ornaments include azure crystals, a moon with vines and a small gold crest. Use the existing scale and horizontal/vertical controls. Requires BootyLib dev.42 or newer.
 

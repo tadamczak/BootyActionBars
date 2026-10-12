@@ -216,8 +216,10 @@ function Layout.Edge(scene, index)
         elseif index==7 then x,y,w,h=innerLeft,innerBottom,innerRight-innerLeft,scene.padBottom
         elseif index==8 then x,y,w,h=innerRight,innerBottom,scene.padRight,scene.padBottom end
         local u,v=1,1
-        if index==2 or index==7 then u=w/(part.width*h/part.height)
-        elseif index==4 or index==5 then v=h/(part.height*w/part.width) end
+        -- Fixed mitres share each rail's endpoint profile. Complete repeats
+        -- keep that profile at both joins as bar dimensions and scale change.
+        if index==2 or index==7 then u=math.max(1,math.floor(w/(part.width*h/part.height)+0.5))
+        elseif index==4 or index==5 then v=math.max(1,math.floor(h/(part.height*w/part.width)+0.5)) end
         return x,y,w,h,0,u,0,v,part.path
     end
     -- Coherent six-pixel bevel from the same complete native socket. No
