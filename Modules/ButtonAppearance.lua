@@ -4,7 +4,7 @@ local Appearance = {}
 Bars.Modules.ButtonAppearance = Appearance
 local NativeLayout = Bars.Services.NativeDecorationLayout
 local fields = {"hoverMode", "hoverSize", "hoverBackgroundShadow", "hoverBorderShadow", "hoverBorder", "hoverBorderSize", "hoverRadius",
-    "barBorderTexture", "showButtonBorder", "borderSize", "borderRadius", "buttonRadius", "buttonBackground", "nativeTexture", "nativeBackground", "nativeBorder", "nativeSlotArtwork",
+    "barBorderTexture", "barBackgroundTexture", "buttonBackgroundTexture", "showButtonBorder", "borderSize", "borderRadius", "buttonRadius", "buttonBackground", "nativeTexture", "nativeBackground", "nativeBorder", "nativeSlotArtwork",
     "nativeTextureScalePct", "nativeBorderScalePct", "nativeButtonScalePct", "gryphons", "gryphonScalePct", "gryphonLeftX", "gryphonLeftY", "gryphonRightX", "gryphonRightY", "columns", "spacing", "iconZoomPct", "clickNative", "clickHighlight", "clickBorder", "clickBorderSize", "clickHighlightSize", "clickHighlightRadius", "clickOutlineSize", "clickOutlineRadius"}
 for _, prefix in ipairs({"rangeIn", "rangeOut", "hover", "border", "titleText", "hotkeyText", "countText", "macroText", "clickHighlight", "clickOutline"}) do
     for _, channel in ipairs({"R", "G", "B", "A"}) do table.insert(fields, prefix .. channel) end
@@ -308,15 +308,17 @@ local function Piece(view, scene, kind, index, repair, cleanup)
             texture=parent.nativeSlotTexture;art.panels[index]=texture
         elseif texture and (texture.nativeSlotOwner~=view or scene.slotArtwork and index>scene.count
             and texture.nativeSlotButton and (view.layoutButtons or view.buttons)[texture.nativeSlotButton.layoutIndex]==texture.nativeSlotButton) then return end
-        x, y, width, height, left, right, top, bottom = NativeLayout.Tile(scene, index)
+        x, y, width, height, left, right, top, bottom, path = NativeLayout.Tile(scene, index)
+        path = path or NativeLayout.Texture
     elseif kind == "edge" then
-        shown, texture = scene.nativeBorder, art.edges[index]
+        shown, texture = scene.nativeBorder and index<=NativeLayout.EdgeCount(scene), art.edges[index]
         parent = art.foreground
         x, y, width, height, left, right, top, bottom, path = NativeLayout.Edge(scene, index)
         path = path or NativeLayout.Texture
     elseif kind == "backing" then
         shown, texture = scene.nativeBackground and index <= scene.backingCount, art.backings[index]
-        x, y, width, height, left, right, top, bottom, rotated = NativeLayout.Backing(scene, index)
+        x, y, width, height, left, right, top, bottom, rotated, path = NativeLayout.Backing(scene, index)
+        path = path or NativeLayout.Texture
     else
         side = sides[index]
         shown = NativeLayout.OrnamentVisible(scene,index)
@@ -395,7 +397,7 @@ local function DrawScene(view, scene, repair, cleanup)
         ok, reason = pcall(Piece, view, scene, "tile", index, repair, cleanup)
         if not ok then if not cleanup then error(reason) end; failure = failure or reason end
     end
-    for index = 1, 8 do
+    for index = 1, math.max(NativeLayout.EdgeCount(scene),table.getn(art.edges)) do
         ok, reason = pcall(Piece, view, scene, "edge", index, repair, cleanup)
         if not ok then if not cleanup then error(reason) end; failure = failure or reason end
     end

@@ -367,16 +367,18 @@ function Appearance.Create(parent, context)
     end
     Section("Decoration")
     block = "background"
-    Checkbox("nativeBackground", "Native bar background")
+    Checkbox("nativeBackground", "Show bar background")
+    Choice("barBackgroundTexture", "Bar background texture", Bars.Services.BarLayout.BackgroundChoices)
     local textureScale = Slider("nativeTextureScalePct", "Background scale (%)", 25, 500)
-    UI.AttachTooltip(textureScale, "Background scale (%)", "Scale only the native stone background.")
+    UI.AttachTooltip(textureScale, "Background scale (%)", "Scale the native stone tiles. Image backgrounds stretch across the bar.")
     block = "nativeBorder"
     Checkbox("nativeBorder", "Show bar border")
     Choice("barBorderTexture", "Bar border texture", UI.ExtractedTextures.actionChoices)
     Slider("nativeBorderScalePct", "Border scale (%)", 25, 500)
     block = "nativeButtons"
-    local nativeBackground = Checkbox("nativeSlotArtwork", "Native button background")
-    UI.AttachTooltip(nativeBackground, "Native button background", "Show native recessed slot artwork independently from the bar background, behind occupied and empty buttons.")
+    local nativeBackground = Checkbox("nativeSlotArtwork", "Show button texture")
+    Choice("buttonBackgroundTexture", "Button background texture", Bars.Services.BarLayout.BackgroundChoices)
+    UI.AttachTooltip(nativeBackground, "Button background texture", "Show the selected slot artwork independently from the bar background, behind occupied and empty buttons.")
     Slider("nativeButtonScalePct", "Button texture scale (%)", 25, 500)
     Section("Side ornaments")
     block = "gryphons"

@@ -9,7 +9,7 @@ Layout.SlotUV = {47 / 256, 90 / 256, 213 / 256, 1}
 Layout.BackingUV = {56 / 256, 248 / 256, 94 / 256, 126 / 256}
 Layout.BackingPixels = {192, 32}
 Layout.MaxBackingPieces = 4608 -- Expanded range: measured worst is 4389 pieces for 120 slots; lazy pooled regions.
-local keys = {"barBorderTexture", "count", "columns", "buttonSize", "spacing", "nativeTexture", "nativeBackground", "nativeBorder", "slotArtwork", "gryphons",
+local keys = {"barBorderTexture", "barBackgroundTexture", "buttonBackgroundTexture", "count", "columns", "buttonSize", "spacing", "nativeTexture", "nativeBackground", "nativeBorder", "slotArtwork", "gryphons",
     "textureScale", "buttonScale", "gryphonScale", "width", "height", "tileSize", "socketSize", "step", "left", "top", "right", "bottom",
     "innerLeft", "innerTop", "innerRight", "innerBottom", "padLeft", "padRight", "padTop", "padBottom",
     "gryphonSize", "gryphonOverlap", "gryphonBottom", "level", "strata", "backingLeft", "backingTop",
@@ -25,6 +25,8 @@ for _, key in ipairs(Layout.OrnamentKeys) do table.insert(keys, key) end
 local ornamentPrefixes = {"topOrnament", "bottomOrnament"}
 function Layout.ResolveOrnaments(drawing, target)
     target.barBorderTexture=drawing.barBorderTexture or "native"
+    target.barBackgroundTexture=drawing.barBackgroundTexture or "native"
+    target.buttonBackgroundTexture=drawing.buttonBackgroundTexture or "native"
     target.sideOrnamentLeft,target.sideOrnamentRight=drawing.sideOrnamentLeft,drawing.sideOrnamentRight
     for _, prefix in ipairs(ornamentPrefixes) do
         target[prefix] = drawing[prefix] or "none"
@@ -95,19 +97,28 @@ function Layout.Ornament(scene, index)
 end
 function Layout.ResolveBacking(left, top, width, height, scalePct, target)
     target = target or {}
+    target.backingLeft, target.backingTop, target.backingWidth, target.backingHeight = left, top, width, height
+    if BootyLib.UI.Components.ExtractedTextures.backgrounds[target.barBackgroundTexture] then
+        target.backingColumns, target.backingRows, target.backingCount = 1, 1, 1
+        target.backingRotated, target.backingStepX, target.backingStepY = false, width, height
+        return target
+    end
     local scale = Number(scalePct, 100, 25, 500) / 100
     local tileWidth, tileHeight = Layout.BackingPixels[1] * scale, Layout.BackingPixels[2] * scale
     local columns, rows = math.ceil(width / tileWidth), math.ceil(height / tileHeight)
     local rotatedColumns, rotatedRows = math.ceil(width / tileHeight), math.ceil(height / tileWidth)
     local rotated = rotatedColumns * rotatedRows < columns * rows
     if rotated then tileWidth, tileHeight, columns, rows = tileHeight, tileWidth, rotatedColumns, rotatedRows end
-    target.backingLeft, target.backingTop, target.backingWidth, target.backingHeight = left, top, width, height
     target.backingColumns, target.backingRows, target.backingCount = columns, rows, columns * rows
     target.backingRotated, target.backingStepX, target.backingStepY = rotated, tileWidth, tileHeight
     return target
 end
 function Layout.Backing(scene, index)
     if index < 1 or index > scene.backingCount then return end
+    local custom=BootyLib.UI.Components.ExtractedTextures.backgrounds[scene.barBackgroundTexture]
+    if custom then
+        return scene.backingLeft,scene.backingTop,scene.backingWidth,scene.backingHeight,0,1,0,1,false,custom.path
+    end
     local row = math.floor((index - 1) / scene.backingColumns)
     local column = index - 1 - row * scene.backingColumns
     local offsetX, offsetY = column * scene.backingStepX, row * scene.backingStepY
@@ -195,10 +206,20 @@ function Layout.Tile(scene, index)
     if index < 1 or index > scene.count then return end
     local row = math.floor((index - 1) / scene.columns)
     local column = index - 1 - row * scene.columns
+    local custom=BootyLib.UI.Components.ExtractedTextures.backgrounds[scene.buttonBackgroundTexture]
+    if custom then
+        return column * scene.step + (scene.buttonSize - scene.socketSize) / 2,
+            row * scene.step + (scene.buttonSize - scene.socketSize) / 2, scene.socketSize, scene.socketSize,
+            0,1,0,1,custom.path
+    end
     local uv = Layout.SlotUV
     return column * scene.step + (scene.buttonSize - scene.socketSize) / 2,
         row * scene.step + (scene.buttonSize - scene.socketSize) / 2, scene.socketSize, scene.socketSize,
         uv[1], uv[2], uv[3], uv[4]
+end
+function Layout.EdgeCount(scene)
+    local custom=BootyLib.UI.Components.ExtractedTextures.actionBorders[scene.barBorderTexture]
+    return custom and table.getn(custom.parts) or 8
 end
 function Layout.Edge(scene, index)
     local left, top, right, bottom = scene.left, scene.top, scene.right, scene.bottom
@@ -206,6 +227,14 @@ function Layout.Edge(scene, index)
     local custom = BootyLib.UI.Components.ExtractedTextures.actionBorders[scene.barBorderTexture]
     if custom and scene.padTop>0 then
         local part=custom.parts[index]
+        if not part then return end
+        if index==9 or index==10 then
+            local padding=index==9 and scene.padTop or scene.padBottom
+            local scale=padding/(part.bodyEnd-part.bodyStart)
+            local width,height=part.width*scale,part.height*scale
+            return (innerLeft+innerRight-width)/2,(index==9 and top or innerBottom)-part.bodyStart*scale,
+                width,height,0,1,0,1,part.path
+        end
         local x,y,w,h
         if index==1 then x,y,w,h=left,top,scene.padLeft,scene.padTop
         elseif index==2 then x,y,w,h=innerLeft,top,innerRight-innerLeft,scene.padTop
@@ -216,8 +245,7 @@ function Layout.Edge(scene, index)
         elseif index==7 then x,y,w,h=innerLeft,innerBottom,innerRight-innerLeft,scene.padBottom
         elseif index==8 then x,y,w,h=innerRight,innerBottom,scene.padRight,scene.padBottom end
         local u,v=1,1
-        -- Fixed mitres share each rail's endpoint profile. Complete repeats
-        -- keep that profile at both joins as bar dimensions and scale change.
+        -- Plain fixed mitres share the endpoint profile of each complete repeat.
         if index==2 or index==7 then u=math.max(1,math.floor(w/(part.width*h/part.height)+0.5))
         elseif index==4 or index==5 then v=math.max(1,math.floor(h/(part.height*w/part.width)+0.5)) end
         return x,y,w,h,0,u,0,v,part.path

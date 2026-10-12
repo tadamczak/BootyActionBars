@@ -196,15 +196,21 @@ local function ArtworkGeometry(texture, group, paint)
         error("Native utility artwork dimensions were declined.")
     end
 end
-local function ArtworkPiece(group, scene, index, repair, cleanup, frontIndex)
+local function ArtworkPiece(group, scene, index, repair, cleanup, frontIndex, edgeIndex)
     local art = group.artwork
-    local shown = scene.shown and (frontIndex and frontIndex <= (scene.frontCount or 0) or not frontIndex and index <= (scene.regularCount or scene.count))
-    local pool, slot = frontIndex and art.frontPieces or art.pieces, frontIndex or index
+    local foreground = frontIndex or edgeIndex
+    local shown = scene.shown and (edgeIndex and scene.edgeForeground and edgeIndex <= (scene.edgeCount or 0)
+        or not edgeIndex and frontIndex and frontIndex <= (scene.frontCount or 0)
+        or not foreground and index <= (scene.regularCount or scene.count)
+            and not (scene.edgeForeground and index > scene.backingCount + 8 and index <= scene.backingCount + scene.edgeCount))
+    shown = shown == true
+    local pool, slot = edgeIndex and art.edgePieces or frontIndex and art.frontPieces or art.pieces, edgeIndex and edgeIndex - 8 or frontIndex or index
     local texture = pool[slot]
     if shown and not texture then
-        texture = UI.CreateTexture(frontIndex and Foreground(group) or group.frame, nil, frontIndex and "OVERLAY" or "BACKGROUND")
+        texture = UI.CreateTexture(foreground and Foreground(group) or group.frame, nil, frontIndex and "OVERLAY" or "BACKGROUND")
         texture.utilityArtPaint, texture.utilityArtCommittedPaint = {}, {}
         pool[slot] = texture
+        if not foreground then art.regularCapacity = math.max(art.regularCapacity or 0,index) end
     end
     if not texture then return end
     local paint
@@ -226,8 +232,14 @@ local function ArtworkPiece(group, scene, index, repair, cleanup, frontIndex)
 end
 local function DrawArtwork(group, scene, repair, cleanup)
     local failure
-    for index = 1, math.max(scene.regularCount or scene.count or 0, table.getn(group.artwork.pieces)) do
+    -- Foreground edges leave intentional holes in the body/socket pool.
+    -- Track its largest allocated slot so shrinking and rollback hide every region.
+    for index = 1, math.max(scene.regularCount or scene.count or 0, group.artwork.regularCapacity or 0) do
         local ok, reason = pcall(ArtworkPiece, group, scene, index, repair, cleanup)
+        if not ok then if not cleanup then error(reason) end; failure = failure or reason end
+    end
+    for index = 9, math.max(scene.edgeCount or 0, 8 + table.getn(group.artwork.edgePieces)) do
+        local ok, reason = pcall(ArtworkPiece, group, scene, (scene.backingCount or 0) + index, repair, cleanup, nil, index)
         if not ok then if not cleanup then error(reason) end; failure = failure or reason end
     end
     for index = 1, 4 do
@@ -241,10 +253,11 @@ local function HideArtwork(group)
     if not art then return end
     local savedThis, savedEvent, a1, a2, a3, a4, a5, a6, a7, a8, a9 = this, event, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9
     art.ready = false
-    for _, texture in ipairs(art.pieces) do
+    for _, texture in pairs(art.pieces) do
         Call(ArtworkVisibility, texture, false, false)
     end
     for _, texture in ipairs(art.frontPieces) do Call(ArtworkVisibility, texture, false, false) end
+    for _, texture in ipairs(art.edgePieces) do Call(ArtworkVisibility, texture, false, false) end
     this, event, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9 = savedThis, savedEvent, a1, a2, a3, a4, a5, a6, a7, a8, a9
 end
 local function PaintArtwork(group, wanted)
@@ -253,7 +266,7 @@ local function PaintArtwork(group, wanted)
     local shown = wanted and (value.nativeBackground or value.nativeBorder or value.nativeSlotArtwork or Bars.Services.NativeDecorationLayout.HasOrnaments(value))
     if not art and not shown then return end
     if not art then
-        art = {pieces = {}, frontPieces = {}, current = {}, committed = {}, off = {id = group.id, shown = false, count = 0}}
+        art = {pieces = {}, frontPieces = {}, edgePieces = {}, current = {}, committed = {}, off = {id = group.id, shown = false, count = 0}}
         group.artwork = art
     end
     local scene, failure = Layout.ResolveArtwork(group.id, group.preferences, group.width, group.height, shown, art.current)
@@ -280,12 +293,17 @@ local function PaintArtwork(group, wanted)
         error(reason)
     end
     this, event, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9 = savedThis, savedEvent, a1, a2, a3, a4, a5, a6, a7, a8, a9
-    for _, texture in ipairs(art.pieces) do
+    for _, texture in pairs(art.pieces) do
         if texture.utilityArtPaintComplete and texture.utilityArtPaint.path then
             CopyFields(texture.utilityArtPaint, texture.utilityArtCommittedPaint, paintFields); texture.utilityArtHasPaint = true
         end
     end
     for _, texture in ipairs(art.frontPieces) do
+        if texture.utilityArtPaintComplete and texture.utilityArtPaint.path then
+            CopyFields(texture.utilityArtPaint, texture.utilityArtCommittedPaint, paintFields); texture.utilityArtHasPaint = true
+        end
+    end
+    for _, texture in ipairs(art.edgePieces) do
         if texture.utilityArtPaintComplete and texture.utilityArtPaint.path then
             CopyFields(texture.utilityArtPaint, texture.utilityArtCommittedPaint, paintFields); texture.utilityArtHasPaint = true
         end

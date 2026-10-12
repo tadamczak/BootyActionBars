@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-dev.50 — 2026-10-13
+
+- Select supplied Border 02–15 artwork and shared backgrounds for bars and button sockets, including Moon stone.
+- Preserve crystal proportions as bars resize; keep utility decorations above controls and reuse their regions when switching styles.
+
 ## 0.1.0-dev.49 — 2026-10-13
 
 - Keep extracted border rails aligned with corners at every bar size; add Fine gold rail to border choices.

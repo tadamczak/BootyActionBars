@@ -9,7 +9,7 @@ local definitions = {
     micro = {label = "Micro Menu", names = {"CharacterMicroButton", "SpellbookMicroButton", "TalentMicroButton", "QuestLogMicroButton", "SocialsMicroButton", "WorldMapMicroButton", "MainMenuMicroButton", "HelpMicroButton"}, count = 8, width = 29, height = 58, visualWidth = 26, visualHeight = 58 * 41 / 64 - 3, offsetX = -1.5, offsetY = 58 * 23 / 64 + 1.5, columns = 8},
 }
 local fields = {shown = true, x = true, y = true, scalePct = true, columns = true, spacing = true, nativeTexture = true}
-Utility.StyleKeys = {"barBorderTexture", "nativeBackground", "nativeBorder", "nativeSlotArtwork", "nativeTextureScalePct", "nativeBorderScalePct", "nativeButtonScalePct", "gryphons", "gryphonScalePct", "gryphonLeftX", "gryphonLeftY", "gryphonRightX", "gryphonRightY"}
+Utility.StyleKeys = {"barBorderTexture", "barBackgroundTexture", "buttonBackgroundTexture", "nativeBackground", "nativeBorder", "nativeSlotArtwork", "nativeTextureScalePct", "nativeBorderScalePct", "nativeButtonScalePct", "gryphons", "gryphonScalePct", "gryphonLeftX", "gryphonLeftY", "gryphonRightX", "gryphonRightY"}
 for _, key in ipairs(BootyActionBars.Services.BarConfig.Ornaments.keys) do table.insert(Utility.StyleKeys,key) end
 for _, key in ipairs(Utility.StyleKeys) do fields[key] = true end
 -- Separate starting rows keep newly enabled groups usable before their first drag.
@@ -115,7 +115,7 @@ function Utility.Equal(left, right)
 end
 -- Installed KeyRing atlas and control offsets are indexed in MOS331 evidence.
 Utility.NativeTexture = "Interface\\MainMenuBar\\UI-MainMenuBar-KeyRing"
-Utility.ArtworkFields = {"id", "shown", "columns", "spacing", "width", "height", "count", "socketSize",
+Utility.ArtworkFields = {"barBorderTexture", "barBackgroundTexture", "buttonBackgroundTexture", "edgeForeground", "slotPieces", "id", "shown", "columns", "spacing", "width", "height", "count", "socketSize",
     "left", "top", "right", "bottom", "innerLeft", "innerTop", "innerRight", "innerBottom",
     "padLeft", "padRight", "padTop", "padBottom", "backingLeft", "backingTop", "backingWidth", "backingHeight",
     "backingColumns", "backingRows", "backingCount", "backingRotated", "backingStepX", "backingStepY",
@@ -143,9 +143,13 @@ function Utility.ResolveArtwork(id, record, width, height, shown, target)
     target.innerLeft, target.innerTop, target.innerRight, target.innerBottom = 0, 0, width, height
     target.left, target.top, target.right, target.bottom = -padding, -padding, width + padding, height + padding
     target.padLeft, target.padRight, target.padTop, target.padBottom = padding, padding, padding, padding
+    native.ResolveOrnaments(record,target)
     native.ResolveBacking(0, 0, width, height, record.nativeTextureScalePct or 100, target)
     if not background then target.backingCount = 0 end
-    target.edgeCount, target.slotCount = border and 8 or 0, slots and definitions[id].count * 9 or 0
+    local catalog = BootyLib.UI.Components.ExtractedTextures
+    target.slotPieces = catalog.backgrounds[target.buttonBackgroundTexture] and 1 or 9
+    target.edgeCount, target.slotCount = border and native.EdgeCount(target) or 0, slots and definitions[id].count * target.slotPieces or 0
+    target.edgeForeground = target.edgeCount > 8
     local buttonScale = (record.nativeButtonScalePct or 100) / 100
     target.slotWidth = math.min(target.cellWidth * buttonScale, target.cellWidth + record.spacing)
     target.slotHeight = math.min(target.cellHeight * buttonScale, target.cellHeight + record.spacing)
@@ -155,7 +159,6 @@ function Utility.ResolveArtwork(id, record, width, height, shown, target)
     target.gryphonLeftX, target.gryphonLeftY = record.gryphonLeftX or 0, record.gryphonLeftY or 0
     target.gryphonRightX, target.gryphonRightY = record.gryphonRightX or 0, record.gryphonRightY or 0
     target.gryphonBottom = target.cellHeight + target.padBottom
-    native.ResolveOrnaments(record,target)
     target.frontCount = native.OrnamentCount(target)
     target.regularCount = target.backingCount + target.edgeCount + target.slotCount
     target.count = target.regularCount + target.frontCount
@@ -169,18 +172,28 @@ function Utility.ArtworkPiece(scene, index, target)
     target.rotated, target.foreground = false, false
     if index <= scene.backingCount then
         target.path = native.Texture
-        target.x, target.y, target.width, target.height, target.left, target.right, target.top, target.bottom, target.rotated = native.Backing(scene, index)
+        target.x, target.y, target.width, target.height, target.left, target.right, target.top, target.bottom, target.rotated, target.path = native.Backing(scene, index)
+        target.path = target.path or native.Texture
     elseif index <= scene.backingCount + scene.edgeCount then
         target.path = native.Texture
         target.x, target.y, target.width, target.height, target.left, target.right, target.top, target.bottom, target.path = native.Edge(scene, index - scene.backingCount)
         target.path = target.path or native.Texture
+        target.foreground = scene.edgeForeground and index > scene.backingCount + 8
     elseif index <= scene.backingCount + scene.edgeCount + scene.slotCount then
         local part = index - scene.backingCount - scene.edgeCount - 1
-        local slot, piece = math.floor(part / 9), math.mod(part, 9)
+        local pieces = scene.slotPieces or 9
+        local slot, piece = math.floor(part / pieces), math.mod(part, pieces)
         local row = math.floor(slot / scene.columns)
         local column = slot - row * scene.columns
         local x = column * (scene.cellWidth + scene.spacing) + (scene.cellWidth - scene.slotWidth) / 2
         local y = row * (scene.cellHeight + scene.spacing) + (scene.cellHeight - scene.slotHeight) / 2
+        local custom = BootyLib.UI.Components.ExtractedTextures.backgrounds[scene.buttonBackgroundTexture]
+        if custom then
+            target.path = custom.path
+            target.x,target.y,target.width,target.height=x,y,scene.slotWidth,scene.slotHeight
+            target.left,target.right,target.top,target.bottom=0,1,0,1
+            return target
+        end
         local cell = scene.slotScene or {}; scene.slotScene = cell
         local padding = scene.slotPadding
         cell.left, cell.top, cell.right, cell.bottom = x, y, x + scene.slotWidth, y + scene.slotHeight
