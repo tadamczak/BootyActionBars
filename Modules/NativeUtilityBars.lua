@@ -277,6 +277,7 @@ local function PaintArtwork(group, wanted)
         scene.topOrnament,scene.bottomOrnament="none","none"
     elseif merged then
         Bars.Services.NativeDecorationLayout.ExtendGroup(scene,merged,value.nativeTextureScalePct,value.nativeBackground)
+        if scene.edgeCount > 0 then scene.edgeCount = Bars.Services.NativeDecorationLayout.EdgeCount(scene) end
     end
     scene.regularCount=scene.backingCount+scene.edgeCount+scene.slotCount;scene.count=scene.regularCount+scene.frontCount
     if art.foreground then Foreground(group) end

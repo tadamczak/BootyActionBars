@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-dev.52 — 2026-10-13
+
+- Draw actual copies of custom border strips so clients that clamp texture coordinates no longer stretch their ends.
+- Reuse repeat regions across resizing and style changes, including merged utility bars.
+
 ## 0.1.0-dev.51 — 2026-10-13
 
 - Repeat the whole supplied border artwork along all four sides, preserving its proportions and protruding details as bars resize.

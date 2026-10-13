@@ -217,15 +217,48 @@ function Layout.Tile(scene, index)
         row * scene.step + (scene.buttonSize - scene.socketSize) / 2, scene.socketSize, scene.socketSize,
         uv[1], uv[2], uv[3], uv[4]
 end
-function Layout.EdgeCount()
-    return 8
+local edgeSides = {2, 4, 5, 7}
+local function EdgeSpan(scene, index, part)
+    local horizontal = index == 2 or index == 7
+    local across = horizontal and part.height or part.width
+    local bodyStart, bodyEnd = part.bodyStart or 0, part.bodyEnd or across
+    local padding = index == 2 and scene.padTop or index == 7 and scene.padBottom or index == 4 and scene.padLeft or scene.padRight
+    local scale = padding / (bodyEnd - bodyStart)
+    local length = (horizontal and part.width or part.height) * scale
+    local path = part.path
+    -- Small copies share an authored 31-repeat atlas. Its odd repeat count
+    -- retains the central motif and bounds region cost without changing scale.
+    if length <= 16 and part.repeatPath and part.repeatCount then
+        length, path = length * part.repeatCount, part.repeatPath
+    end
+    local span = horizontal and scene.innerRight - scene.innerLeft or scene.innerBottom - scene.innerTop
+    local start = (span - length) / 2
+    start = start - math.ceil(start / length) * length
+    return math.ceil((span - start) / length - 0.000000001), start, length, scale, path
+end
+function Layout.EdgeCount(scene)
+    local custom = scene and BootyLib.UI.Components.ExtractedTextures.actionBorders[scene.barBorderTexture]
+    if not custom or scene.padTop <= 0 then return 8 end
+    local count = 4
+    for _, side in ipairs(edgeSides) do count = count + EdgeSpan(scene, side, custom.parts[side]) end
+    return count
 end
 function Layout.Edge(scene, index)
-    if index < 1 or index > 8 then return end
+    if index < 1 then return end
     local left, top, right, bottom = scene.left, scene.top, scene.right, scene.bottom
     local innerLeft, innerTop, innerRight, innerBottom = scene.innerLeft, scene.innerTop, scene.innerRight, scene.innerBottom
     local custom = BootyLib.UI.Components.ExtractedTextures.actionBorders[scene.barBorderTexture]
     if custom and scene.padTop>0 then
+        local ordinal = 1
+        if index > 8 then
+            local remaining = index - 8
+            for _, side in ipairs(edgeSides) do
+                local extra = EdgeSpan(scene, side, custom.parts[side]) - 1
+                if remaining <= extra then index, ordinal = side, remaining + 1; break end
+                remaining = remaining - extra
+            end
+            if index > 8 then return end
+        end
         local part=custom.parts[index]
         if not part then return end
         local x,y,w,h
@@ -237,27 +270,22 @@ function Layout.Edge(scene, index)
         elseif index==6 then x,y,w,h=left,innerBottom,scene.padLeft,scene.padBottom
         elseif index==7 then x,y,w,h=innerLeft,innerBottom,innerRight-innerLeft,scene.padBottom
         elseif index==8 then x,y,w,h=innerRight,innerBottom,scene.padRight,scene.padBottom end
-        if part.bodyStart~=nil and (index==2 or index==4 or index==5 or index==7) then
-            -- The complete supplied strip is the repeat on every side. Align
-            -- its rail body while retaining protrusions and source proportions.
+        if index==2 or index==4 or index==5 or index==7 then
+            -- WoW clamps file-texture UVs outside 0..1. Emit a reusable region
+            -- for each actual copy, clipping only the two endpoint copies.
             local horizontal=index==2 or index==7
-            local scale=(horizontal and h or w)/(part.bodyEnd-part.bodyStart)
-            local span
+            local _, start, length, scale, path=EdgeSpan(scene,index,part)
+            local origin=start+(ordinal-1)*length
+            local first,last=math.max(0,origin),math.min(horizontal and w or h,origin+length)
+            local low,high=math.max(0,(first-origin)/length),math.min(1,(last-origin)/length)
             if horizontal then
-                span=w/(part.width*scale)
-                y=y-part.bodyStart*scale;h=part.height*scale
-                return x,y,w,h,(1-span)/2,(1+span)/2,0,1,part.path
+                return x+first,y-(part.bodyStart or 0)*scale,last-first,part.height*scale,low,high,0,1,path
             end
-            span=h/(part.height*scale)
-            x=x-part.bodyStart*scale;w=part.width*scale
-            return x,y,w,h,0,1,(1-span)/2,(1+span)/2,part.path
+            return x-(part.bodyStart or 0)*scale,y+first,part.width*scale,last-first,0,1,low,high,path
         end
-        local u,v=1,1
-        -- Plain fixed mitres share the endpoint profile of each complete repeat.
-        if index==2 or index==7 then u=math.max(1,math.floor(w/(part.width*h/part.height)+0.5))
-        elseif index==4 or index==5 then v=math.max(1,math.floor(h/(part.height*w/part.width)+0.5)) end
-        return x,y,w,h,0,u,0,v,part.path
+        return x,y,w,h,0,1,0,1,part.path
     end
+    if index > 8 then return end
     -- Coherent six-pixel bevel from the same complete native socket. No
     -- neighbouring socket connector, pager, or bag engraving enters the frame.
     if index == 1 then return left, top, scene.padLeft, scene.padTop, 47 / 256, 53 / 256, 213 / 256, 219 / 256
