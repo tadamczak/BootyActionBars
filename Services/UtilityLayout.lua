@@ -149,7 +149,8 @@ function Utility.ResolveArtwork(id, record, width, height, shown, target)
     local catalog = BootyLib.UI.Components.ExtractedTextures
     target.slotPieces = catalog.backgrounds[target.buttonBackgroundTexture] and 1 or 9
     target.edgeCount, target.slotCount = border and native.EdgeCount(target) or 0, slots and definitions[id].count * target.slotPieces or 0
-    target.edgeForeground = target.edgeCount > 8
+    local borderStyle = catalog.actionBorders[target.barBorderTexture]
+    target.edgeForeground = target.edgeCount > 0 and borderStyle ~= nil and borderStyle.parts[2].bodyStart ~= nil
     local buttonScale = (record.nativeButtonScalePct or 100) / 100
     target.slotWidth = math.min(target.cellWidth * buttonScale, target.cellWidth + record.spacing)
     target.slotHeight = math.min(target.cellHeight * buttonScale, target.cellHeight + record.spacing)
@@ -178,7 +179,7 @@ function Utility.ArtworkPiece(scene, index, target)
         target.path = native.Texture
         target.x, target.y, target.width, target.height, target.left, target.right, target.top, target.bottom, target.path = native.Edge(scene, index - scene.backingCount)
         target.path = target.path or native.Texture
-        target.foreground = scene.edgeForeground and index > scene.backingCount + 8
+        target.foreground = scene.edgeForeground
     elseif index <= scene.backingCount + scene.edgeCount + scene.slotCount then
         local part = index - scene.backingCount - scene.edgeCount - 1
         local pieces = scene.slotPieces or 9

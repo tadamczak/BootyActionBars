@@ -217,24 +217,17 @@ function Layout.Tile(scene, index)
         row * scene.step + (scene.buttonSize - scene.socketSize) / 2, scene.socketSize, scene.socketSize,
         uv[1], uv[2], uv[3], uv[4]
 end
-function Layout.EdgeCount(scene)
-    local custom=BootyLib.UI.Components.ExtractedTextures.actionBorders[scene.barBorderTexture]
-    return custom and table.getn(custom.parts) or 8
+function Layout.EdgeCount()
+    return 8
 end
 function Layout.Edge(scene, index)
+    if index < 1 or index > 8 then return end
     local left, top, right, bottom = scene.left, scene.top, scene.right, scene.bottom
     local innerLeft, innerTop, innerRight, innerBottom = scene.innerLeft, scene.innerTop, scene.innerRight, scene.innerBottom
     local custom = BootyLib.UI.Components.ExtractedTextures.actionBorders[scene.barBorderTexture]
     if custom and scene.padTop>0 then
         local part=custom.parts[index]
         if not part then return end
-        if index==9 or index==10 then
-            local padding=index==9 and scene.padTop or scene.padBottom
-            local scale=padding/(part.bodyEnd-part.bodyStart)
-            local width,height=part.width*scale,part.height*scale
-            return (innerLeft+innerRight-width)/2,(index==9 and top or innerBottom)-part.bodyStart*scale,
-                width,height,0,1,0,1,part.path
-        end
         local x,y,w,h
         if index==1 then x,y,w,h=left,top,scene.padLeft,scene.padTop
         elseif index==2 then x,y,w,h=innerLeft,top,innerRight-innerLeft,scene.padTop
@@ -244,6 +237,21 @@ function Layout.Edge(scene, index)
         elseif index==6 then x,y,w,h=left,innerBottom,scene.padLeft,scene.padBottom
         elseif index==7 then x,y,w,h=innerLeft,innerBottom,innerRight-innerLeft,scene.padBottom
         elseif index==8 then x,y,w,h=innerRight,innerBottom,scene.padRight,scene.padBottom end
+        if part.bodyStart~=nil and (index==2 or index==4 or index==5 or index==7) then
+            -- The complete supplied strip is the repeat on every side. Align
+            -- its rail body while retaining protrusions and source proportions.
+            local horizontal=index==2 or index==7
+            local scale=(horizontal and h or w)/(part.bodyEnd-part.bodyStart)
+            local span
+            if horizontal then
+                span=w/(part.width*scale)
+                y=y-part.bodyStart*scale;h=part.height*scale
+                return x,y,w,h,(1-span)/2,(1+span)/2,0,1,part.path
+            end
+            span=h/(part.height*scale)
+            x=x-part.bodyStart*scale;w=part.width*scale
+            return x,y,w,h,0,1,(1-span)/2,(1+span)/2,part.path
+        end
         local u,v=1,1
         -- Plain fixed mitres share the endpoint profile of each complete repeat.
         if index==2 or index==7 then u=math.max(1,math.floor(w/(part.width*h/part.height)+0.5))

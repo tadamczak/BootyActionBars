@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-dev.51 — 2026-10-13
+
+- Repeat the whole supplied border artwork along all four sides, preserving its proportions and protruding details as bars resize.
+- Keep complete utility borders above their buttons; reuse eight border regions without separate center overlays.
+
 ## 0.1.0-dev.50 — 2026-10-13
 
 - Select supplied Border 02–15 artwork and shared backgrounds for bars and button sockets, including Moon stone.

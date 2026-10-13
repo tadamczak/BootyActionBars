@@ -202,9 +202,9 @@ local function ArtworkPiece(group, scene, index, repair, cleanup, frontIndex, ed
     local shown = scene.shown and (edgeIndex and scene.edgeForeground and edgeIndex <= (scene.edgeCount or 0)
         or not edgeIndex and frontIndex and frontIndex <= (scene.frontCount or 0)
         or not foreground and index <= (scene.regularCount or scene.count)
-            and not (scene.edgeForeground and index > scene.backingCount + 8 and index <= scene.backingCount + scene.edgeCount))
+            and not (scene.edgeForeground and index > scene.backingCount and index <= scene.backingCount + scene.edgeCount))
     shown = shown == true
-    local pool, slot = edgeIndex and art.edgePieces or frontIndex and art.frontPieces or art.pieces, edgeIndex and edgeIndex - 8 or frontIndex or index
+    local pool, slot = edgeIndex and art.edgePieces or frontIndex and art.frontPieces or art.pieces, edgeIndex or frontIndex or index
     local texture = pool[slot]
     if shown and not texture then
         texture = UI.CreateTexture(foreground and Foreground(group) or group.frame, nil, frontIndex and "OVERLAY" or "BACKGROUND")
@@ -238,7 +238,7 @@ local function DrawArtwork(group, scene, repair, cleanup)
         local ok, reason = pcall(ArtworkPiece, group, scene, index, repair, cleanup)
         if not ok then if not cleanup then error(reason) end; failure = failure or reason end
     end
-    for index = 9, math.max(scene.edgeCount or 0, 8 + table.getn(group.artwork.edgePieces)) do
+    for index = 1, math.max(scene.edgeCount or 0, table.getn(group.artwork.edgePieces)) do
         local ok, reason = pcall(ArtworkPiece, group, scene, (scene.backingCount or 0) + index, repair, cleanup, nil, index)
         if not ok then if not cleanup then error(reason) end; failure = failure or reason end
     end
