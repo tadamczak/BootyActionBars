@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-dev.54 — 2026-10-21
+
+- Reverse Bags button order, placing the backpack last while preserving native bag actions and wrapped layouts.
+
 ## 0.1.0-dev.53 — 2026-10-21
 
 - Capture middle and side mouse buttons anywhere on screen after selecting an action to bind.
