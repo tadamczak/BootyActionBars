@@ -14,7 +14,7 @@ function Keybindings.Create(parent, host, ownerView)
         view:Refresh(); return ok, failure
     end
     local help = UI.CreateComponentLabel(page,
-        "Click Assign keys, click a button on any visible bar, then press a key. Save keys applies your changes; Cancel discards them.", "white")
+        "Click Assign keys, select a button, then press a key, middle or side mouse button anywhere. Save keys applies your changes; Cancel discards them.", "white")
     help:SetJustifyH("LEFT"); help:SetJustifyV("TOP")
     local function Action(text, width)
         local button = UI.CreateButton(page, nil, text, width, 24)
@@ -39,6 +39,7 @@ function Keybindings.Create(parent, host, ownerView)
     ownerView.bindingButton, ownerView.bindingSaveButton, ownerView.bindingCancelButton = assign, assign, cancel
     ownerView.bindingClearButton, ownerView.bindingStatus = clear, status
     view.actions, view.help = {assign, cancel, clear}, help
+    Bars.Modules.BindingEditor.SetControls(view.actions)
     local function Text(label, top, width)
         label:ClearAllPoints(); label:SetPoint("TOPLEFT", page, "TOPLEFT", 16, -top)
         label:SetWidth(width); label:SetHeight(UI.MeasureTextHeight(label, width))

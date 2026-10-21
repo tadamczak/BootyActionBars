@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-dev.53 — 2026-10-21
+
+- Capture middle and side mouse buttons anywhere on screen after selecting an action to bind.
+- Release mouse capture after assignment, deselection, confirmation or cancellation; retain single-click target selection and Save/Clear/Cancel.
+
 ## 0.1.0-dev.52 — 2026-10-13
 
 - Draw actual copies of custom border strips so clients that clamp texture coordinates no longer stretch their ends.

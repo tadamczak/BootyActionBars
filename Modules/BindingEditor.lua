@@ -4,8 +4,8 @@ local BindingEditor = {}
 Bars.Modules.BindingEditor = BindingEditor
 local state = {editing = false, active = false, confirming = false, dirty = false, pendingCount = 0,
     conflictCount = 0, preview = "", message = "Bindings are unchanged until Save."}
-local service, capture, confirmation, selectedButton, observer, windowOwner
-local Notify, CaptureKeys, EndMode
+local service, capture, confirmation, selectedButton, observer, windowOwner, controls
+local Notify, CaptureKeys, EndMode, MouseInput
 
 local function Run(callback, first, second, third)
     local previousThis, previousEvent, previousArg = this, event, arg1
@@ -34,13 +34,25 @@ local function Summary()
     else state.firstKey, state.secondKey = nil, nil end
     return true
 end
+local function CaptureMouse(enabled)
+    if not capture then return true end
+    if not enabled then
+        local ok,reason=Run(capture.EnableMouse,capture,false)
+        local detached,failure=Run(capture.SetScript,capture,"OnMouseUp",nil)
+        return ok and detached,reason or failure
+    end
+    if capture:SetScript("OnMouseUp", enabled and MouseInput or nil)==false then error("Mouse capture callback was declined.") end
+    if capture:EnableMouse(enabled)==false then error("Mouse capture was declined.") end
+end
 Notify = function()
     local ok, failure = Summary()
+    if not ok then return Failure(failure) end
+    ok, failure = Run(CaptureMouse,state.editing and not state.confirming and state.command~=nil)
     if not ok then return Failure(failure) end
     if capture and capture.label then
         local label = state.command and ((Bars.Services.BarConfig.Name(state.barId))
             .. ", button " .. state.index) or "Click an action button"
-        capture.label:SetText(state.command and (label .. " - press a key or a side mouse button over an action icon. Escape clears this binding.") or "Click an action button to assign a key.")
+        capture.label:SetText(state.command and (label .. " - press a key, middle or side mouse button anywhere. Escape clears; right-click cancels selection.") or "Click an action button to assign a key.")
     end
     if observer then
         ok, failure = Run(observer, state)
@@ -136,9 +148,10 @@ end
 local function Deselect()
     if state.command then state.lastCommand = state.command end
     state.command, state.armed = nil, false
+    local released,reason=Run(CaptureMouse,false)
     local ok, failure = SelectedFeedback(selectedButton, false)
     if ok then selectedButton = nil end
-    return ok, failure
+    return released and ok,reason or failure
 end
 local function Choose(barId, index, button)
     if not state.editing or state.confirming then return false, "Begin binding mode before choosing a button." end
@@ -179,12 +192,47 @@ function BindingEditor.CaptureMouseButton(name)
     end
     return true
 end
+local function SelectUnderMouse(view)
+    if not view then return false end
+    for index,button in ipairs(view.buttons or {}) do
+        if button:IsVisible() and MouseIsOver(button) then
+            BindingEditor.SelectButton(button,view.id,index)
+            return true
+        end
+    end
+    return false
+end
+local function DispatchMouse(name)
+    if BindingEditor.CaptureMouseButton(name) then return end
+    if not state.editing or state.confirming or not state.command then return end
+    if name=="LeftButton" then
+        -- The armed full-screen capture owns input. Only explicit editor
+        -- controls and visible action targets may receive this click.
+        for _,button in ipairs(controls or {}) do
+            if button:IsVisible() and MouseIsOver(button) then button:Click();return end
+        end
+        for _,view in pairs(Bars.Core.Engine.GetState().views or {}) do
+            if SelectUnderMouse(view) then return end
+        end
+        local special=Bars.Modules.SpecialBars
+        if special and (SelectUnderMouse(special.GetView(7)) or SelectUnderMouse(special.GetView(8))) then return end
+    elseif name~="RightButton" then return end
+    local ok,reason=Deselect();if not ok then return Failure(reason) end
+    state.message="Selection cleared. Click another action button."
+    return Notify()
+end
+MouseInput = function()
+    local ok,reason=Run(DispatchMouse,arg1)
+    if not ok then Failure(reason) end
+end
+function BindingEditor.SetControls(value) controls=value end
 local function CreateCapture()
     if capture and capture.ready then return true end
     if not capture then capture = UI.CreateContainer("BootyActionBarsBindingCapture", UIParent) end
-    capture:SetAllPoints(UIParent); capture:SetFrameStrata("FULLSCREEN_DIALOG")
+    capture:SetAllPoints(UIParent); capture:SetFrameStrata("TOOLTIP")
     capture:EnableMouse(false); capture:EnableKeyboard(false)
     if not capture.banner then capture.banner = UI.CreateToolbarSurface(capture, true, true) end
+    capture.banner:EnableMouse(false)
     if not capture.label then capture.label = UI.CreateComponentLabel(capture.banner, "", "white") end
     local screenWidth = UI.GetFrameSpan(UIParent)
     local width = math.max(1, math.min(760, screenWidth - 32))
@@ -203,6 +251,10 @@ CaptureKeys = function(enabled)
         local ok, firstFailure = Run(capture.EnableKeyboard, capture, false)
         local detached, reason = Run(capture.SetScript, capture, "OnKeyDown", nil)
         if not detached and not firstFailure then firstFailure = reason end
+        local mouse, mouseFailure = Run(capture.EnableMouse,capture,false)
+        if not mouse and not firstFailure then firstFailure=mouseFailure end
+        local detachedMouse, detachFailure=Run(capture.SetScript,capture,"OnMouseUp",nil)
+        if not detachedMouse and not firstFailure then firstFailure=detachFailure end
         local hidden, hideFailure = Run(capture.Hide, capture)
         if not hidden and not firstFailure then firstFailure = hideFailure end
         return firstFailure == nil, firstFailure
