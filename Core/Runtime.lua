@@ -6,7 +6,7 @@ local function RefreshGroups()
     if state.syncingEngine or not Bars.Modules.BarGroups then return true end
     return Bars.Modules.BarGroups.Refresh()
 end
-local nativeEvents = {"ACTIONBAR_PAGE_CHANGED", "UPDATE_BONUS_ACTIONBAR", "UPDATE_SHAPESHIFT_FORMS", "ADDON_LOADED"}
+local nativeEvents = {"PLAYER_ENTERING_WORLD", "ACTIONBAR_PAGE_CHANGED", "UPDATE_BONUS_ACTIONBAR", "UPDATE_SHAPESHIFT_FORMS", "ADDON_LOADED"}
 local hiddenNativeBars = {[3] = true, [4] = true, [5] = true, [6] = true}
 local function RefreshView()
     if state.view then state.view:Refresh() end
@@ -15,6 +15,9 @@ local function NativeFailure(failure)
     failure = tostring(failure or "Native action buttons could not be restored. Reload before continuing.")
     if state.nativeFailure ~= failure then BootyLib.Print("BootyActionBars: " .. failure) end
     state.nativeFailure = failure
+    -- Keep one bounded diagnostic across /reload; the original cause otherwise
+    -- disappears while the safety fallback remains saved as native-visible.
+    if state.store then state.store.lastNativeFailure = string.sub(failure,1,2048) end
     return false, failure
 end
 local function UnsubscribeNative()
@@ -136,6 +139,7 @@ SyncNative = function()
         state.nativeSubscribed = true
     end
     state.nativeFailure = nil
+    state.store.lastNativeFailure = nil
     return true
 end
 local function OrdinaryVisibilityChanged()
@@ -283,6 +287,7 @@ function Runtime.Initialize()
     if not store then state.failure = failure; return false, failure end
     state.initialized, state.failure = true, nil
     state.store = store
+    if type(store.lastNativeFailure)=="string" then state.nativeFailure=string.sub(store.lastNativeFailure,1,2048) end
     if Bars.Modules.NativeBar.SetFailureObserver then
         Bars.Modules.NativeBar.SetFailureObserver(NativeLeaseFailure)
     end
@@ -384,9 +389,21 @@ function Runtime.SetNativeEnabled(value)
     local store = Bars.Database.Ensure()
     if not store then return false, "BootyActionBars settings are unavailable." end
     state.store = store
+    local previous = store.nativeMainBarEnabled
     store.nativeMainBarEnabled = value == true
     local ok, failure = SyncNative()
-    if ok and value ~= true then state.nativeFailure = nil end
+    -- Utility synchronization reapplies their standalone geometry. Restore the
+    -- saved merged layout in the same checkbox transaction, not a later event.
+    if ok then
+        ok, failure = CallLifecycle(RefreshGroups)
+        if not ok then
+            store.nativeMainBarEnabled = previous
+            local restored, detail = SyncNative()
+            if restored then restored, detail = CallLifecycle(RefreshGroups) end
+            if not restored then failure=tostring(failure).." Restoration: "..tostring(detail) end
+        end
+    end
+    if ok and value ~= true then state.nativeFailure = nil;store.lastNativeFailure=nil end
     RefreshView()
     return ok, failure
 end

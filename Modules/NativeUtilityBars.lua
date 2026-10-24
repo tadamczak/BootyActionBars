@@ -19,6 +19,19 @@ local function Call(callback, owner, first, second, third, fourth, fifth)
 end
 local function Field(frame, name) return frame[name] end
 local function Assign(frame, name, value) frame[name] = value end
+local function OwnsLevel(record)
+    local current=record.frame:GetFrameLevel()
+    if current==record.assignedLevel then return true end
+    local parentLevel=record.target:GetFrameLevel()
+    -- A native hierarchy shift moves both parent and child. Preserve the
+    -- leased relative level; a child-only change still belongs to another owner.
+    if record.assignedParentLevel and record.frame:GetParent()==record.target
+        and current-record.assignedLevel==parentLevel-record.assignedParentLevel then
+        record.assignedLevel,record.assignedParentLevel=current,parentLevel
+        return true
+    end
+    return false
+end
 local function RestoreSlot(record, name, original, guard, script)
     local getter = script and record.getScript or Field
     local inspected, current = Call(getter, record.frame, name)
@@ -127,6 +140,9 @@ local function Restore(record)
         Failure("Native " .. record.name .. " has another parent owner.")
         return false
     end
+    -- Check before SetParent: the native client can change the child's level
+    -- as a consequence of restoring its original parent.
+    local ownedLevel=record.assignedLevel and (OwnsLevel(record) or frame:GetFrameLevel()==record.level)
     if not Call(record.setParent, frame, record.parent) then restored = false end
     -- Parent, anchors and our assigned frame level are leased. Native size/scale updates
     -- continue to own their fields; a foreign anchor must keep its geometry.
@@ -138,11 +154,10 @@ local function Restore(record)
         end
     end
     if record.assignedLevel then
-        local current=frame:GetFrameLevel()
-        if current==record.assignedLevel or current==record.level then
+        if ownedLevel then
             if not Call(frame.SetFrameLevel,frame,record.level) then restored=false end
         else Failure("Native "..record.name.." has another frame-level owner.");restored=false end
-        if restored then record.assignedLevel=nil end
+        if restored then record.assignedLevel,record.assignedParentLevel=nil,nil end
     end
     if record.visibilityTouched then
         if not Call(record.latestShown and record.show or record.hide, frame) then restored = false end
@@ -446,7 +461,7 @@ end
 local function Lease(group)
     if group.leased then
         for _, record in ipairs(group.records) do
-            if record.assignedLevel and record.frame:GetFrameLevel()~=record.assignedLevel then error("Native "..record.name.." has another frame-level owner.") end
+            if record.assignedLevel and not OwnsLevel(record) then error("Native "..record.name.." has another frame-level owner.") end
             if record.frame:GetParent() ~= record.target or record.anchored and
                 (record.frame.SetPoint ~= record.pointGuard or record.frame.ClearAllPoints ~= record.clearGuard) then
                 error("Native " .. record.name .. " has another layout owner.")
@@ -502,8 +517,8 @@ local function Position(group)
     local definition, preferences = Layout.Definition(group.id), group.preferences
     for index, record in ipairs(group.records) do
         local level=group.frame:GetFrameLevel()+1
+        record.assignedLevel,record.assignedParentLevel=level,record.target:GetFrameLevel()
         if record.frame:GetFrameLevel()~=level then
-            record.assignedLevel=level
             if record.frame:SetFrameLevel(level)==false then error("Native utility frame level was declined.") end
         end
         if record.anchored then

@@ -206,6 +206,13 @@ function General.Create(parent, host, ownerView)
         native:SetChecked(not (store and store.nativeMainBarEnabled) and 1 or nil)
         UI.Settings.SetCheckboxEnabled(trial, available)
         UI.Settings.SetCheckboxEnabled(native, available)
+        local nativeFailure=store and store.lastNativeFailure
+        if type(nativeFailure)~="string" then nativeFailure=nil end
+        if view.nativeFailure~=nativeFailure then
+            view.nativeFailure=nativeFailure
+            visibilityHelp:SetText("Choose BootyActionBars and the native bar independently. Both can be hidden. Assigned keys keep working."
+                ..(nativeFailure and "\nLast native-bar error: "..string.sub(nativeFailure,1,2048) or ""))
+        end
         local names = ownerView.profileNames
         local profileFailure
         local revision = runtime.GetState().profileRevision or 0

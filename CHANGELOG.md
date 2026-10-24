@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0-dev.55 — 2026-10-24
+
+- Preserve merged utility layouts when toggling the native bar, including rollback on layout failure.
+- Accept coordinated parent/child frame-level shifts and resynchronize native hiding on world entry.
+- Retain the last native-bar error across reload and display it under General → Show bars.
+
 ## 0.1.0-dev.54 — 2026-10-21
 
 - Reverse Bags button order, placing the backpack last while preserving native bag actions and wrapped layouts.
