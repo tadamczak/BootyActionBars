@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-dev.56 — 2026-11-05
+
+- Preserve native-bar hiding and its setting when using BootyProfiler All Addons; update BootyProfiler to 1.1.0-dev.6 together with this fix.
+
 ## 0.1.0-dev.55 — 2026-10-24
 
 - Preserve merged utility layouts when toggling the native bar, including rollback on layout failure.

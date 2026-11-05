@@ -1,5 +1,6 @@
 local Bars = BootyActionBars
 local Runtime = Bars.Core.Runtime
+Bars.IsNativeBarGuard = Bars.Modules.NativeBar.IsGuardScript
 
 function Bars.GetQuickMenu(host)
     return {{text = "Action Bars", icon = "list", enabled = Runtime.IsAvailable(),
