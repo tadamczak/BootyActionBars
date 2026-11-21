@@ -3,6 +3,41 @@ local UI = Bars.UI.Components
 local ActionBar = {}
 Bars.Modules.ActionBar = ActionBar
 local pooled = {}
+local dragPreview
+local function DragPosition()
+    local x,y=GetCursorPosition();local scale=UIParent:GetEffectiveScale()
+    dragPreview:ClearAllPoints();dragPreview:SetPoint("CENTER",UIParent,"BOTTOMLEFT",x/scale+16,y/scale-16)
+end
+local function DragTick()
+    local caller,callerEvent,callerArg=this,event,arg1
+    local ok,reason=pcall(DragPosition)
+    this,event,arg1=caller,callerEvent,callerArg
+    if not ok then
+        local cancel=dragPreview.cancel
+        ActionBar.SetDragPreview(nil)
+        local restored,result,failure=pcall(cancel)
+        this,event,arg1=caller,callerEvent,callerArg
+        BootyLib.Print("BootyActionBars: "..tostring(reason)..((not restored or result==false) and " Cleanup: "..tostring(not restored and result or failure) or ""))
+    end
+end
+function ActionBar.SetDragPreview(texture,cancel)
+    if texture then
+        if not dragPreview then
+            dragPreview=UI.CreateContainer("BootyActionBarsItemDrag",UIParent)
+        end
+        if not dragPreview.icon then dragPreview.icon=UI.CreateTexture(dragPreview,nil,"ARTWORK") end
+        if not dragPreview.ready then
+            dragPreview:EnableMouse(false);dragPreview:SetFrameStrata("TOOLTIP")
+            dragPreview:SetWidth(32);dragPreview:SetHeight(32);dragPreview:SetAlpha(0.75)
+            dragPreview.icon:SetAllPoints(dragPreview)
+            dragPreview:SetScript("OnHide",function() dragPreview:SetScript("OnUpdate",nil) end)
+            dragPreview.ready=true
+        end
+        dragPreview.cancel=cancel
+        dragPreview.icon:SetTexture(texture);DragPosition();dragPreview:SetScript("OnUpdate",DragTick);dragPreview:Show()
+    elseif dragPreview then dragPreview.cancel=nil;dragPreview:SetScript("OnUpdate",nil);dragPreview:Hide() end
+    return true
+end
 local Appearance = Bars.Modules.ButtonAppearance
 local function Countdown(method, first, second, third, fourth)
     local owner = Bars.Modules.CooldownText
@@ -146,7 +181,7 @@ local function BindingLabel(button, force, saved)
 end
 local function UpdateCount(button)
     local count = button.rendered.count or 0
-    button.count:SetText(count > 1 and count or "")
+    button.count:SetText(count > 0 and count or "")
 end
 
 local function UpdatePressed(button)
@@ -354,6 +389,7 @@ function ActionBar.Create(callbacks, barId)
         button:SetScript("OnClick", Click); button:SetScript("OnMouseDown", MouseDown)
         button:SetScript("OnMouseUp", MouseUp)
         button:SetScript("OnDragStart", Pickup); button:SetScript("OnReceiveDrag", Place)
+        button:SetScript("OnDragStop",function() if button.bar.callbacks.DragStop then button.bar.callbacks.DragStop() end end)
         button:SetScript("OnEnter", Enter); button:SetScript("OnLeave", Leave)
     end
     frame:SetScript("OnHide", Hide); frame:SetScript("OnShow", Show)
@@ -545,6 +581,10 @@ function ActionBar.Create(callbacks, barId)
     function view:CancelInput(onlyHeld, preserveHover)
         local previousThis, previousEvent, previousArg = this, event, arg1
         local firstFailure
+        if self.callbacks.CancelDrag then
+            local ok,result,reason=pcall(self.callbacks.CancelDrag)
+            if not ok or result==false then firstFailure=not ok and tostring(result) or reason end
+        end
         for _, button in ipairs(self.mergeHost == self and self.layoutButtons or self.buttons) do
             local ok, failure = pcall(CancelPressed, button)
             if not ok and not firstFailure then firstFailure = tostring(failure) end
@@ -608,7 +648,7 @@ function ActionBar.Create(callbacks, barId)
         end
         if force or old.texture ~= data.texture then Appearance.SetIcon(button,data.texture); old.texture = data.texture end
         if force or old.count ~= data.count then
-            if self.showCounts then button.count:SetText(data.count > 1 and data.count or "") end
+            if self.showCounts then button.count:SetText(data.count > 0 and data.count or "") end
             old.count = data.count
         end
         Appearance.ApplyColor(button, data)

@@ -9,8 +9,9 @@ local function Ordinary(id) return Config.ValidOrdinaryID(id) end
 local function SameForm(left, right)
     return left.classToken == right.classToken and left.locale == right.locale and left.formName == right.formName
 end
-local function Condition(rule, catalog)
-    if rule.condition == "stealth" then return "Stealth" end
+local function StealthLabel(class) return class=="DRUID" and "Prowl" or "Stealth" end
+local function Condition(rule, catalog, class)
+    if rule.condition == "stealth" then return StealthLabel(class) end
     for _, form in ipairs(catalog) do if SameForm(rule, form) then return rule.formName end end
     return rule.formName .. " (unavailable: " .. rule.classToken .. "/" .. rule.locale .. ")"
 end
@@ -20,11 +21,11 @@ local function Used(rules, except, condition, form)
     end
     return false
 end
-local function Conditions(rules, catalog, edited)
+local function Conditions(rules, catalog, edited, class)
     local options, selected = {}, nil
     local rule = edited and rules[edited]
     if not Used(rules, edited, "stealth") then
-        table.insert(options, {value = 1, text = "Stealth", condition = "stealth"})
+        table.insert(options, {value = 1, text = StealthLabel(class), condition = "stealth"})
         if rule and rule.condition == "stealth" then selected = 1 end
     end
     for index, form in ipairs(catalog) do
@@ -194,7 +195,7 @@ function BehaviorSettings.Create(parent, context)
         local catalog, catalogFailure = Runtime.GetBehaviorCatalog()
         if not catalog then return Complete(false, catalogFailure) end
         local rule = index and rules[index]
-        local options, selected = Conditions(rules, catalog, index)
+        local options, selected = Conditions(rules, catalog, index, catalogFailure)
         if not selected then return Complete(false, "All available conditions are already configured.") end
         local session = {id = id, index = index, token = token, choice = selected, sourceBar = rule and rule.sourceBar or 1,
             owner = owner, options = options, byValue = {}}
@@ -280,7 +281,7 @@ function BehaviorSettings.Create(parent, context)
         self.failure = failure or not catalog and catalogFailure or not token and tokenFailure or nil
         self.rules, self.catalog = rules or {}, catalog or {}
         local count = table.getn(self.rules)
-        local available = Conditions(self.rules, self.catalog)
+        local available = Conditions(self.rules, self.catalog, nil, catalogFailure)
         if self.failure or count == 0 or table.getn(available) == 0 then
             status:SetText(self.failure or (count == 0 and (id == 1 and "No custom rules." or "No rules. The bar uses its fixed action slots.")
                 or "All available conditions are already configured.")); status:Show()
@@ -288,7 +289,7 @@ function BehaviorSettings.Create(parent, context)
         for index = 1, math.min(MAX_RULES, count) do
             local row = self.rows[index] or Row(index)
             local source = self.rules[index].sourceBar
-            row.label:SetText(index .. ". " .. Condition(self.rules[index], self.catalog))
+            row.label:SetText(index .. ". " .. Condition(self.rules[index], self.catalog, catalogFailure))
             row.sourceLabel:SetText(Config.Name(source))
             row:Show()
             UI.SetButtonEnabled(row.edit, Available()); UI.SetButtonEnabled(row.remove, Available())

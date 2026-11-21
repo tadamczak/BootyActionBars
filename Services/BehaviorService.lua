@@ -167,6 +167,8 @@ end
 local auraEvents = {PLAYER_ENTERING_WORLD=true, PLAYER_AURAS_CHANGED=true, BOOTY_ACTIONBARS_BEHAVIOR_CONFIG=true}
 local stateEvents = {PLAYER_ENTERING_WORLD=true, PLAYER_AURAS_CHANGED=true, UPDATE_BONUS_ACTIONBAR=true,
     UPDATE_SHAPESHIFT_FORMS=true, BOOTY_ACTIONBARS_BEHAVIOR_CONFIG=true}
+local prowlTextures = { ["interface\\icons\\ability_druid_prowl"]=true,
+    ["interface\\icons\\ability_ambush"]=true, ["interface\\icons\\spell_nature_invisibilty"]=true }
 local function Auras(api, target)
     if type(api.UnitBuff) ~= "function" then error("The native helpful-aura API is unavailable.") end
     target.prowl, target.shadowmeld, target.auraReady = false, false, false
@@ -176,8 +178,9 @@ local function Auras(api, target)
         if type(texture) ~= "string" then error("Invalid native helpful-aura texture.") end
         -- Stock texture paths and spelling, verified against the installed
         -- client's macro provider. No hidden tooltip or spellbook scan.
-        if target.classToken == "DRUID" and texture == "Interface\\Icons\\Spell_Nature_Invisibilty" then target.prowl = true
-        elseif texture == "Interface\\Icons\\Spell_Nature_WispSplode" then target.shadowmeld = true end
+        local path=string.lower(texture)
+        if target.classToken == "DRUID" and prowlTextures[path] then target.prowl = true
+        elseif path == "interface\\icons\\spell_nature_wispsplode" then target.shadowmeld = true end
     end
     target.auraReady = true
 end

@@ -149,6 +149,19 @@ local function RefreshAll(category, force)
     end
     return true
 end
+local function RefreshSlot(slot)
+    for _,barId in ipairs(Config.OrdinaryIDs) do
+        if IsActive(barId) then
+            local view=state.views[barId]
+            local index=view.offset and slot-view.offset
+            if Valid(index) then
+                local ok,reason=Refresh(view,index,"Read")
+                if not ok then return false,reason end
+            end
+        end
+    end
+    return true
+end
 local function ClearWorkerScript()
     if state.workerFrame then state.workerFrame:SetScript("OnUpdate", nil) end
 end
@@ -430,6 +443,20 @@ local function ActivityChanged()
     if state.activityObserver then return state.activityObserver(state.active) end
     return true
 end
+local function PendingPickup()
+    return state.service and state.service.GetPendingPickup and state.service.GetPendingPickup()
+end
+local function CursorGrid() return (state.cursorGridDepth or 0)>0 or PendingPickup()~=nil end
+local function SyncCursorGrid()
+    for _,barId in ipairs(Config.OrdinaryIDs) do
+        local view=state.views[barId]
+        if IsActive(barId) and view.SetCursorGrid then
+            local ok,reason=ProtectedCall(view.SetCursorGrid,view,CursorGrid())
+            if not ok then return false,reason end
+        end
+    end
+    return true
+end
 local function PrepareDisplay(view)
     -- Apply saved visibility before page text, forced action reads and binding
     -- formatting, including reactivation of an already pooled hidden view.
@@ -440,7 +467,7 @@ local function PrepareDisplay(view)
         local ok, reason = view:SetDisplay(layout)
         if ok == false then return false, reason end
     end
-    if view.SetCursorGrid then return view:SetCursorGrid((state.cursorGridDepth or 0) > 0) end
+    if view.SetCursorGrid then return view:SetCursorGrid(CursorGrid()) end
     return true
 end
 local function HideView(view)
@@ -556,7 +583,7 @@ end
 local function CreateView(barId)
     if state.views[barId] then return state.views[barId] end
     local ok, view = pcall(Bars.Modules.ActionBar.Create, {Click = Engine.MouseClick, Pickup = Engine.Pickup,
-        Place = Engine.Place, OnHide = Engine.OnHide, OnShow = Engine.OnShow,
+        Place = Engine.Place, DragStop=Engine.DropPendingPickup, CancelDrag=Engine.CancelPickup, OnHide = Engine.OnHide, OnShow = Engine.OnShow,
         Tooltip = Engine.Tooltip, LeaveTooltip = Engine.LeaveTooltip}, barId)
     if not ok then
         state.creationFailure = tostring(view)
@@ -774,7 +801,7 @@ function Engine.HandleEvent(name, unit)
             for _, barId in ipairs(Config.OrdinaryIDs) do
                 local view = state.views[barId]
                 if IsActive(barId) and view.SetCursorGrid then
-                    local ok, failure = ProtectedCall(view.SetCursorGrid, view, depth > 0)
+                    local ok, failure = ProtectedCall(view.SetCursorGrid, view, CursorGrid())
                     if not ok then Engine.Disable(); Report(failure); return end
                 end
             end
@@ -811,16 +838,7 @@ function Engine.HandleEvent(name, unit)
         if unit == nil or type(unit) == "number" and unit <= 0 then
             ok, failure = RefreshAll("Read")
         elseif type(unit) == "number" then
-            for _, barId in ipairs(Config.OrdinaryIDs) do
-                if IsActive(barId) then
-                    local view = state.views[barId]
-                    local index = view.offset and unit - view.offset
-                    if Valid(index) then
-                        ok, failure = Refresh(state.views[barId], index, "Read")
-                        if not ok then break end
-                    end
-                end
-            end
+            ok,failure=RefreshSlot(unit)
         end
     elseif name == "ACTIONBAR_UPDATE_COOLDOWN" or name == "UPDATE_INVENTORY_ALERTS" then
         ok, failure = RefreshAll("ReadAvailability")
@@ -881,6 +899,9 @@ function Engine.OnHide(barId)
     barId = barId or 1
     if state.composing then return true end
     local firstFailure
+    if PendingPickup() then
+        local ok,reason=Engine.CancelPickup();if not ok then firstFailure=reason end
+    end
     local intentional = barId == 1 and state.hidingMain
     local binding = Bars.Modules.BindingEditor
     if binding and binding.IsEditing() then
@@ -1049,6 +1070,8 @@ end
 function Engine.Disable()
     state.requested, state.active, state.mainActive = false, false, false
     local stopped, firstFailure = StopRange()
+    local cancelled,dragFailure=Engine.CancelPickup()
+    if not cancelled and not firstFailure then firstFailure=dragFailure end
     if state.service and state.service.DisableMacroEvents then state.service.DisableMacroEvents() end
     state.macroEnabled = false
     for slot = 1, Config.MAX_SLOTS do state.macroDirty[slot] = nil end
@@ -1116,19 +1139,67 @@ end
 function Engine.MouseClick(index, mouseButton, skip, barId)
     local view = InputView(barId or 1, index)
     if not view or skip then return false end
+    if PendingPickup() then return Engine.Place(index,barId) end
     return Context(view, index, state.service.Use, view.buttons[index].action, true, mouseButton == "RightButton")
 end
 function Engine.Pickup(index, barId)
     local view = InputView(barId or 1, index)
     if not view then return false end
-    return Context(view, index, state.service.Pickup, view.buttons[index].action)
+    if PendingPickup() then
+        local released,reason=Engine.CancelPickup();if not released then return false,reason end
+    end
+    local ok,reason=Context(view,index,state.service.Pickup,view.buttons[index].action)
+    if ok and PendingPickup() then
+        state.virtualPreview=true
+        local slot,texture=state.service.GetPendingPickup()
+        ok,reason=ProtectedCall(Bars.Modules.ActionBar.SetDragPreview,texture or view.buttons[index].rendered.texture,Engine.CancelPickup)
+        if ok then ok,reason=SyncCursorGrid() end
+    end
+    if not ok then Engine.CancelPickup();Report(reason) end
+    return ok,reason
+end
+function Engine.CancelPickup()
+    if not PendingPickup() and not state.virtualPreview then return true end
+    state.virtualPreview=nil
+    local failure
+    if state.service and state.service.CancelPickup then
+        local ok,reason=ProtectedCall(state.service.CancelPickup);if not ok then failure=reason end
+    end
+    if Bars.Modules.ActionBar.SetDragPreview then
+        local ok,reason=ProtectedCall(Bars.Modules.ActionBar.SetDragPreview,nil);if not ok then failure=failure or reason end
+    end
+    local ok,reason=SyncCursorGrid();return not failure and ok,failure or reason
+end
+function Engine.DropPendingPickup()
+    if not PendingPickup() then return true end
+    for _,barId in ipairs(Config.OrdinaryIDs) do
+        local view=IsActive(barId) and state.views[barId]
+        if view then for index,button in ipairs(view.buttons) do
+            if button:IsVisible() and MouseIsOver(button) then return Engine.Place(index,barId) end
+        end end
+    end
+    return Engine.CancelPickup()
 end
 function Engine.Place(index, barId)
     local view = InputView(barId or 1, index)
-    if not view then return false end
-    local ok, failure = Context(view, index, state.service.Place, view.buttons[index].action)
+    if not view then if PendingPickup() then Engine.CancelPickup() end;return false end
+    local source=PendingPickup()
+    local destination=view.buttons[index].action
+    local ok, failure = Context(view, index, state.service.Place, destination)
+    if source then
+        local released,reason=Engine.CancelPickup()
+        if not released then ok,failure=false,failure or reason end
+        local refreshed,refreshFailure=RefreshSlot(source)
+        if refreshed and source~=destination then refreshed,refreshFailure=RefreshSlot(destination) end
+        if not refreshed then
+            failure=(failure and tostring(failure).." Refresh: " or "")..tostring(refreshFailure)
+            Engine.Disable();Report(failure);return false,failure
+        end
+        if not ok then Report(failure) end
+    end
     if ok then
-        local refreshed, reason = Refresh(view, index, "Read")
+        local refreshed, reason = true,nil
+        if not source then refreshed,reason=Refresh(view,index,"Read") end
         if refreshed then refreshed, reason = FlushMacroChanges() end
         if refreshed then refreshed, reason = SyncRange() end
         if not refreshed then Engine.Disable(); Report(reason); return false, reason end

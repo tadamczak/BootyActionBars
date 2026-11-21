@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0-dev.57 — 2026-11-21
+
+- Show an item count of one and preserve exhausted SimpleActionSets items while moving or cancelling a drag.
+- Name Druid stealth rules Prowl and recognize the client's Prowl aura icons.
+- Use the native animated pet autocast model and resize its separate eligibility marker with the button.
+
 ## 0.1.0-dev.55 — 2026-10-24
 
 - Preserve merged utility layouts when toggling the native bar, including rollback on layout failure.

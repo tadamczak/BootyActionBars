@@ -253,8 +253,22 @@ local function Render(button, data, force)
     Appearance.ApplyColor(button, data)
     old.usable, old.noMana = data.usable, data.noMana
     if force or old.current ~= data.current then Appearance.SetChecked(button,data.current); old.current = data.current end
+    if force or old.autocastAllowed ~= data.autocastAllowed then
+        if data.autocastAllowed then button.autocastable:Show() else button.autocastable:Hide() end
+        old.autocastAllowed = data.autocastAllowed
+    end
     if force or old.autocastEnabled ~= data.autocastEnabled then
-        if data.autocastEnabled then button.autocast:Show() else button.autocast:Hide() end
+        if data.autocastEnabled and not button.autocastReady then
+            if not button.autocast then button.autocast=UI.CreateModel(button:GetName().."AutoCast",button) end
+            local model=button.autocast
+            model:EnableMouse(false);model:SetModel("Interface\\Buttons\\UI-AutoCastButton.mdx")
+            model:SetScale(1.2);model:SetAllPoints(button)
+            model:SetSequence(0);model:SetSequenceTime(0,0)
+            model:SetFrameLevel(button:GetFrameLevel()+2);button.autocastReady=true
+        end
+        if button.autocast then
+            if data.autocastEnabled then button.autocast:Show() else button.autocast:Hide() end
+        end
         old.autocastEnabled = data.autocastEnabled
     end
     if force or old.start ~= data.cooldownStart or old.duration ~= data.cooldownDuration or old.enabled ~= data.cooldownEnabled then
@@ -332,10 +346,11 @@ local function Create(owner)
         button.pressFeedback = UI.CreateTexture(button, nil, "OVERLAY")
         button.pressFeedback:SetAllPoints(button)
         button.pressFeedback:SetTexture("Interface\\Buttons\\UI-Quickslot-Depress"); button.pressFeedback:Hide()
-        button.autocast = UI.CreateTexture(button, nil, "OVERLAY")
-        button.autocast:SetAllPoints(button.icon)
-        button.autocast:SetTexture("Interface\\Buttons\\UI-AutoCastableOverlay")
-        button.autocast:SetBlendMode("ADD"); button.autocast:Hide()
+        button.autocastable = UI.CreateTexture(button, nil, "OVERLAY")
+        button.autocastable:SetPoint("CENTER",button,"CENTER",0,0)
+        button.autocastable:SetWidth(40*58/30);button.autocastable:SetHeight(40*58/30)
+        button.autocastable:SetTexture("Interface\\Buttons\\UI-AutoCastableOverlay")
+        button.autocastable:Hide()
         button.cooldown = UI.CreateModel(buttonName .. "Cooldown", button, "CooldownFrameTemplate")
         button.cooldown:SetAllPoints(button.icon); button.cooldown:Hide()
         Countdown("Attach", button)
@@ -397,6 +412,7 @@ local function Create(owner)
             local column = index - 1 - row * columns
             local button = self.buttons[index]
             button:SetWidth(size); button:SetHeight(size)
+            button.autocastable:SetWidth(size*58/30);button.autocastable:SetHeight(size*58/30)
             button:ClearAllPoints(); button:SetPoint("TOPLEFT", self.frame, "TOPLEFT", column * step, -row * step)
             button.icon:ClearAllPoints()
             button.icon:SetPoint("TOPLEFT", button, "TOPLEFT", inset, -inset)
