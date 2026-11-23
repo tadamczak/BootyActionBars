@@ -58,7 +58,8 @@ local function ReadUsability(api, slot, target)
     if not Enabled(target.hasAction) then return target end
     local getCount = Function(api, "GetActionCount")
     local isUsable = Function(api, "IsUsableAction")
-    if getCount then target.count = floor(Nonnegative(getCount(slot))) end
+    local consumable = Function(api, "IsConsumableAction")
+    if getCount and (not consumable or Enabled(consumable(slot))) then target.count = floor(Nonnegative(getCount(slot))) end
     if isUsable then
         local usable, noMana = isUsable(slot)
         target.usable, target.noMana = Enabled(usable), Enabled(noMana)

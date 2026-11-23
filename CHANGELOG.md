@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-dev.58 — 2026-11-23
+
+- Hide counts on trinkets and other equipment, including item macros, while retaining a count of one for consumables.
+
 ## 0.1.0-dev.57 — 2026-11-21
 
 - Show an item count of one and preserve exhausted SimpleActionSets items while moving or cancelling a drag.

@@ -16,6 +16,23 @@ local function Count(value)
     if type(value) ~= "number" or value ~= value or value < 0 or value >= 1e300 then return 0 end
     return floor(value)
 end
+local function ItemCount(api, id, bagSlot, value)
+    local count = Count(value)
+    -- SuperMacro's FindItem returns an inventory slot with no bag slot for
+    -- equipped gear. Bag items use the client's cached equipment location.
+    if count == 0 or id and not bagSlot then return 0 end
+    local link, info = Function(api, "GetContainerItemLink"), Function(api, "GetItemInfo")
+    if id and bagSlot and link and info then
+        local item = link(id, bagSlot)
+        if item then
+            local name, itemLink, quality, level, fifth, sixth, seventh, eighth, ninth = info(item)
+            -- Vanilla has nine results; the extended client inserts minLevel.
+            if type(eighth) == "string" and string.sub(eighth, 1, 8) == "INVTYPE_"
+                or type(ninth) == "string" and string.sub(ninth, 1, 8) == "INVTYPE_" then return 0 end
+        end
+    end
+    return count
+end
 local function Nonnegative(value)
     if type(value) ~= "number" or value ~= value or value < 0 or value >= 1e300 then return 0 end
     return value
@@ -84,7 +101,10 @@ function MacroActionService.Create(api)
             if partial then
                 local getTexture, getCount = Function(api, "GetActionTexture"), Function(api, "GetActionCount")
                 if getTexture then target.texture = getTexture(slot) end
-                if partial == true and getCount then target.count = Count(getCount(slot)) end
+                if partial == true and getCount then
+                    local consumable = Function(api, "IsConsumableAction")
+                    target.count = (not consumable or Enabled(consumable(slot))) and Count(getCount(slot)) or 0
+                end
             end
             return target
         end
@@ -95,7 +115,7 @@ function MacroActionService.Create(api)
             local find = Function(api, "FindItem")
             if find and Text(action) then
                 local id, book, itemTexture, count = find(action)
-                target.count = Count(count)
+                target.count = ItemCount(api, id, book, count)
             end
         end
         return target
@@ -122,7 +142,7 @@ function MacroActionService.Create(api)
                 Function(api, "GetContainerItemCooldown"), Function(api, "GetInventoryItemCooldown")
             if not find or not bagCooldown or not inventoryCooldown then return nil end
             local id, book, itemTexture, count = find(action)
-            target.count = Count(count)
+            target.count = ItemCount(api, id, book, count)
             if book then start, duration, enabled = bagCooldown(id, book)
             elseif id then start, duration, enabled = inventoryCooldown("player", id)
             else start, duration, enabled = 0, 0, 0 end
