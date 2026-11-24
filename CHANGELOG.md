@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-dev.59 — 2026-11-24
+
+- Make Druid Prowl override form rules automatically, regardless of their row order, and restore the form bar when Prowl ends.
+- Explain automatic Prowl priority in Behaviours and on its rule row.
+
 ## 0.1.0-dev.58 — 2026-11-23
 
 - Hide counts on trinkets and other equipment, including item macros, while retaining a count of one for consumables.

@@ -11,7 +11,7 @@ local function SameForm(left, right)
 end
 local function StealthLabel(class) return class=="DRUID" and "Prowl" or "Stealth" end
 local function Condition(rule, catalog, class)
-    if rule.condition == "stealth" then return StealthLabel(class) end
+    if rule.condition == "stealth" then return StealthLabel(class) .. (class == "DRUID" and " (overrides forms)" or "") end
     for _, form in ipairs(catalog) do if SameForm(rule, form) then return rule.formName end end
     return rule.formName .. " (unavailable: " .. rule.classToken .. "/" .. rule.locale .. ")"
 end
@@ -280,6 +280,10 @@ function BehaviorSettings.Create(parent, context)
         self.token = token
         self.failure = failure or not catalog and catalogFailure or not token and tokenFailure or nil
         self.rules, self.catalog = rules or {}, catalog or {}
+        if catalog and catalogFailure == "DRUID" then
+            help:SetText("Prowl automatically overrides Cat Form and other forms, regardless of row order. Leaving Prowl restores the matching form or normal bar. "
+                .. (id == 1 and "When no custom rule matches, Main uses the setting below." or "Other rules are checked from top to bottom."))
+        end
         local count = table.getn(self.rules)
         local available = Conditions(self.rules, self.catalog, nil, catalogFailure)
         if self.failure or count == 0 or table.getn(available) == 0 then

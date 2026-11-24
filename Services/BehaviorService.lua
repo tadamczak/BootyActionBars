@@ -275,6 +275,15 @@ function Behavior.Create(api)
         local list = state.live[id] and state.rules[id]
         if list and table.getn(list) > 0 then
             if not state.ready then return nil, "Action bar behavior state is not ready." end
+            -- Prowl is a modifier of Cat Form; the form remains active while
+            -- sneaking. Its explicit source must win without a manual reorder.
+            if state.snapshot.classToken == "DRUID" and state.snapshot.stealthed then
+                for index, rule in ipairs(list) do
+                    if rule.condition == "stealth" then
+                        return Config.Offset(rule.sourceBar), Config.Page(rule.sourceBar), index
+                    end
+                end
+            end
             for index, rule in ipairs(list) do
                 if rule.condition == "stealth" and state.snapshot.stealthed
                     or rule.condition == "form" and rule.classToken == state.snapshot.classToken
