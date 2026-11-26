@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-dev.61 — 2026-11-26
+
+- Expose native visibility guards to BootyProfiler so All Addons can profile other callbacks without replacing those guards.
+
 ## 0.1.0-dev.60 — 2026-11-26
 
 - Fit pet autocast corners and animation to the visible icon, including button size, inset and scale changes.

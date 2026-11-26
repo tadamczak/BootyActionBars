@@ -5,6 +5,7 @@ local state = {active = false, mainActive = false, customActive = {}, activeTarg
     restorationBlocked = false, partial = false,
     replacedTargets = 0, restoredTargets = 0, restoreFailures = 0}
 local records = {}
+local scriptGuards = {}
 local updateButton, updateHotkeys
 local failureObserver, notifyingFailure
 local targetCount = 72
@@ -142,7 +143,16 @@ local function Record(index)
     record.updateGuard = function()
         if not record.enabled and record.originalUpdate then return record.originalUpdate() end
     end
+    scriptGuards[record.eventGuard], scriptGuards[record.updateGuard] = record, record
     return record
+end
+-- Identity leases cannot be wrapped by callback profilers. Source metadata is
+-- unavailable for these captured closures on the native Lua 5.0 client.
+function NativeBar.IsGuardScript(frame, script, callback)
+    local record = scriptGuards[callback]
+    return record ~= nil and record.frame == frame
+        and ((script == "OnEvent" and callback == record.eventGuard)
+            or (script == "OnUpdate" and callback == record.updateGuard))
 end
 local function Fail(message)
     state.restoreFailures = state.restoreFailures + 1

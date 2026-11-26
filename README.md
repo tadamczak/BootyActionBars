@@ -17,6 +17,8 @@ Booty Suite is optional. When installed, it adds Action Bars and its settings to
 
 ## Usage
 
+Use BootyProfiler 1.1.0-dev.6 or newer when recording **All Addons**, so the native bar stays hidden.
+
 Use `/bab` or `/bootyactionbars` to open Action Bars. Use `/bab settings` to open Settings.
 
 Standalone Settings contains **Profile** and **Action Bars**. Use **Profile → General** to add, save, load, delete or export named preference profiles. **Action Bars → General** lets you hide the standalone minimap icon; `/bab` still opens the window.
