@@ -262,7 +262,7 @@ local function Render(button, data, force)
             if not button.autocast then button.autocast=UI.CreateModel(button:GetName().."AutoCast",button) end
             local model=button.autocast
             model:EnableMouse(false);model:SetModel("Interface\\Buttons\\UI-AutoCastButton.mdx")
-            model:SetScale(1.2);model:SetAllPoints(button)
+            model:SetScale(1.2);model:SetAllPoints(button.icon)
             model:SetSequence(0);model:SetSequenceTime(0,0)
             model:SetFrameLevel(button:GetFrameLevel()+2);button.autocastReady=true
         end
@@ -347,8 +347,10 @@ local function Create(owner)
         button.pressFeedback:SetAllPoints(button)
         button.pressFeedback:SetTexture("Interface\\Buttons\\UI-Quickslot-Depress"); button.pressFeedback:Hide()
         button.autocastable = UI.CreateTexture(button, nil, "OVERLAY")
-        button.autocastable:SetPoint("CENTER",button,"CENTER",0,0)
-        button.autocastable:SetWidth(40*58/30);button.autocastable:SetHeight(40*58/30)
+        -- Native pixels occupy (13,13)-(50,50) in the 64px texture.
+        -- Crop its transparent margin so corners cannot spill into neighbours.
+        button.autocastable:SetAllPoints(button.icon)
+        button.autocastable:SetTexCoord(13/64,50/64,13/64,50/64)
         button.autocastable:SetTexture("Interface\\Buttons\\UI-AutoCastableOverlay")
         button.autocastable:Hide()
         button.cooldown = UI.CreateModel(buttonName .. "Cooldown", button, "CooldownFrameTemplate")
@@ -412,7 +414,6 @@ local function Create(owner)
             local column = index - 1 - row * columns
             local button = self.buttons[index]
             button:SetWidth(size); button:SetHeight(size)
-            button.autocastable:SetWidth(size*58/30);button.autocastable:SetHeight(size*58/30)
             button:ClearAllPoints(); button:SetPoint("TOPLEFT", self.frame, "TOPLEFT", column * step, -row * step)
             button.icon:ClearAllPoints()
             button.icon:SetPoint("TOPLEFT", button, "TOPLEFT", inset, -inset)

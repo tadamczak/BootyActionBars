@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-dev.60 — 2026-11-26
+
+- Fit pet autocast corners and animation to the visible icon, including button size, inset and scale changes.
+- Prevent native corner artwork spilling into adjacent buttons at zero spacing.
+
 ## 0.1.0-dev.59 — 2026-11-24
 
 - Make Druid Prowl override form rules automatically, regardless of their row order, and restore the form bar when Prowl ends.
