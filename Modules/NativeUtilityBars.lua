@@ -327,6 +327,18 @@ local function PaintArtwork(group, wanted)
     CopyFields(scene, art.committed, artworkFields); art.ready, art.hasCommitted = true, true
 end
 local function ReleaseGroup(group)
+    -- Observers belong to BAB; native Show/Hide methods and scripts stay intact.
+    if group.experienceObservers then
+        for _, observer in ipairs(group.experienceObservers) do
+            observer.utilityGroup, observer.experienceReady = nil, nil
+            local ok, accepted = Call(observer.SetScript, observer, "OnShow", nil)
+            if ok and accepted == false then Failure("Experience observer Show callback cleanup was declined.") end
+            ok, accepted = Call(observer.SetScript, observer, "OnHide", nil)
+            if ok and accepted == false then Failure("Experience observer Hide callback cleanup was declined.") end
+            ok, accepted = Call(observer.Hide, observer)
+            if ok and accepted == false then Failure("Experience observer hiding was declined.") end
+        end
+    end
     if group.drag then Call(group.frame.StopMovingOrSizing, group.frame); group.drag = nil end
     if group.handle then Call(group.handle.Hide, group.handle) end
     HideArtwork(group)
@@ -444,12 +456,23 @@ local function Ensure(id)
     frame:SetFrameStrata("LOW")
     return group
 end
+local function ExperienceState()
+    local xp, reputation = Global("MainMenuExpBar"), Global("ReputationWatchBar")
+    if xp and type(xp.IsShown) ~= "function" or reputation and type(reputation.IsShown) ~= "function" then
+        error("Native experience-bar visibility is unavailable.")
+    end
+    return xp and Enabled(xp:IsShown()) or false, reputation and Enabled(reputation:IsShown()) or false
+end
 local function Geometry(group, preferences)
     local definition = Layout.Definition(group.id)
     local columns = math.min(preferences.columns, definition.count)
     local rows = math.ceil(definition.count / columns)
     local width = columns * (definition.visualWidth or definition.width) + math.max(0, columns - 1) * preferences.spacing
     local height = rows * (definition.visualHeight or definition.height) + math.max(0, rows - 1) * preferences.spacing
+    if group.id == "experience" then
+        group.experienceXP, group.experienceReputation = ExperienceState()
+        height = definition.rowHeight * (group.experienceXP and group.experienceReputation and 2 or 1)
+    end
     local screenWidth, screenHeight = UI.GetFrameSpan(UIParent)
     local drawing, failure = Layout.Resolve(preferences, width, height, screenWidth, screenHeight)
     if not drawing then error(failure) end
@@ -523,7 +546,7 @@ local function Position(group)
         end
         if record.anchored then
             local x, y = 0, 0
-            if group.id == "experience" then y = index == 2 and -13 or 0
+            if group.id == "experience" then y = index == 2 and group.experienceXP and -definition.rowHeight or 0
             elseif group.id == "latency" then x, y = definition.offsetX, definition.offsetY
             else
                 local row = math.floor((index - 1) / preferences.columns)
@@ -578,6 +601,50 @@ local function DragHidden()
     local group = this.utilityGroup
     if group then CancelDrag(group) end
 end
+local function RefreshExperience(group)
+    local xp, reputation = ExperienceState()
+    if xp == group.experienceXP and reputation == group.experienceReputation then return end
+    CancelDrag(group)
+    ApplyGroup("experience")
+    if Bars.Modules.BarGroups then
+        local ok, failure = Bars.Modules.BarGroups.Refresh()
+        if ok == false then error(failure) end
+    end
+end
+local function ExperienceChanged()
+    local group = this.utilityGroup
+    if not group or not state.active or not group.leased or group.experienceUpdating then return end
+    local oldThis, oldEvent, oldArg = this, event, arg1
+    group.experienceUpdating = true
+    local ok, failure = pcall(RefreshExperience, group)
+    group.experienceUpdating = nil
+    this, event, arg1 = oldThis, oldEvent, oldArg
+    if not ok then
+        local initial = tostring(failure)
+        local ran, restored, detail = pcall(Utility.Release)
+        state.failure = initial .. ((not ran or restored == false) and " Restoration: " .. tostring(not ran and restored or detail) or "")
+        Notify(state.failure)
+        this, event, arg1 = oldThis, oldEvent, oldArg
+        error(state.failure, 0)
+    end
+end
+local function ObserveExperience(group)
+    if group.id ~= "experience" then return end
+    local observers = group.experienceObservers
+    if not observers then observers = {}; group.experienceObservers = observers end
+    for index = 1, 2 do
+        local observer = observers[index]
+        if not observer then observer = UI.CreateContainer(nil, group.records[index].frame); observers[index] = observer end
+        if not observer.experienceReady then
+            if observer:SetParent(group.records[index].frame) == false or observer:EnableMouse(false) == false
+                or observer:GetParent() ~= group.records[index].frame then error("Experience visibility observer parent was declined.") end
+            observer.utilityGroup = group
+            if observer:SetScript("OnShow", ExperienceChanged) == false or observer:SetScript("OnHide", ExperienceChanged) == false
+                or observer:Show() == false then error("Experience visibility observer was declined.") end
+            observer.experienceReady = true
+        end
+    end
+end
 EditGroup = function(group)
     local primary = Bars.Services.BarMerging.Read(state.store.barMerges, group.id)
     local wanted = primary == group.id and state.editing and (state.active and Bars.Services.BarMerging.Shown(state.store, group.id) or state.showAnchors)
@@ -616,7 +683,7 @@ ApplyGroup = function(id, preferences)
     group = group or Ensure(id)
     if not wanted and group.leased then ReleaseGroup(group) end
     Geometry(group, preferences)
-    if wanted then Lease(group); Position(group); group.frame:Show() end
+    if wanted then Lease(group); Position(group); group.frame:Show(); ObserveExperience(group) end
     PaintArtwork(group, wanted)
     EditGroup(group)
 end

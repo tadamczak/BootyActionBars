@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-dev.62 — 2026-12-02
+
+- Fit the Experience / Reputation group to its visible rows so a hidden row no longer blocks screen-edge placement.
+- Reflow native row visibility changes and attached bars without polling or changing native handlers.
+
 ## 0.1.0-dev.61 — 2026-11-26
 
 - Expose native visibility guards to BootyProfiler so All Addons can profile other callbacks without replacing those guards.

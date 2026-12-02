@@ -2,7 +2,7 @@ local Utility = {}
 BootyActionBars.Services.UtilityLayout = Utility
 Utility.Keys = {"experience", "keyring", "latency", "bags", "micro"}
 local definitions = {
-    experience = {label = "Experience / Reputation", names = {"MainMenuExpBar", "ReputationWatchBar", "ExhaustionTick"}, count = 1, width = 1024, height = 26, columns = 1},
+    experience = {label = "Experience / Reputation", names = {"MainMenuExpBar", "ReputationWatchBar", "ExhaustionTick"}, count = 1, width = 1024, height = 26, rowHeight = 13, columns = 1},
     keyring = {label = "Keyring", names = {"KeyRingButton"}, count = 1, width = 18, height = 39, columns = 1},
     latency = {label = "Latency", names = {"MainMenuBarPerformanceBarFrame"}, count = 1, width = 7 * 20 / 16, height = 38 * 66 / 64, offsetX = -1, offsetY = 13 * 66 / 64, columns = 1},
     bags = {label = "Bags", names = {"CharacterBag3Slot", "CharacterBag2Slot", "CharacterBag1Slot", "CharacterBag0Slot", "MainMenuBarBackpackButton"}, count = 5, width = 37, height = 37, columns = 5},
@@ -133,6 +133,7 @@ function Utility.ResolveArtwork(id, record, width, height, shown, target)
     target.id, target.shown, target.columns, target.spacing = id, shown, record.columns, record.spacing
     target.width, target.height = width, height
     target.cellWidth, target.cellHeight = (definitions[id].visualWidth or definitions[id].width), definitions[id].visualHeight or definitions[id].height
+    if id == "experience" then target.cellHeight = height end
     local border = record.nativeBorder
     if border == nil then border = record.nativeTexture == true end
     local background = record.nativeBackground
