@@ -1,5 +1,5 @@
 local Bars = BootyActionBars
-local UI = Bars.UI.Components
+local UI = Bars.UI.ComponentsAPI
 local Overview = {}
 Bars.Modules.Overview = Overview
 local tabs = {{"general", "General"}, {"bars", "Action Bars"}, {"keybindings", "Keybindings"}}

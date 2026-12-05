@@ -1,5 +1,5 @@
 local Bars = BootyActionBars
-local UI = Bars.UI.Components
+local UI = Bars.UI.ComponentsAPI
 local BindingEditor = {}
 Bars.Modules.BindingEditor = BindingEditor
 local state = {editing = false, active = false, confirming = false, dirty = false, pendingCount = 0,

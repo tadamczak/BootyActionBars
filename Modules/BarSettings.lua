@@ -1,5 +1,5 @@
 local Bars = BootyActionBars
-local UI, Runtime = Bars.UI.Components, Bars.Core.Runtime
+local UI, Runtime = Bars.UI.ComponentsAPI, Bars.Core.Runtime
 local BarSettings = {}
 Bars.Modules.BarSettings = BarSettings
 local Utility = Bars.Services.UtilityLayout

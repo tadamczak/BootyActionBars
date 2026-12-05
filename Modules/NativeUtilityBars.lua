@@ -1,7 +1,7 @@
 local Bars = BootyActionBars
 local Utility = {}
 Bars.Modules.NativeUtilityBars = Utility
-local UI, Layout = Bars.UI.Components, Bars.Services.UtilityLayout
+local UI, Layout = Bars.UI.ComponentsAPI, Bars.Services.UtilityLayout
 local state = {active = false, nativeHidden = false, editing = false, showAnchors = false, groups = {}}
 local parentLease, failureObserver, notifyingFailure
 local ApplyGroup, EditGroup, ReleaseGroups, Notify, Commit

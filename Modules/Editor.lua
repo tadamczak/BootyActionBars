@@ -1,5 +1,5 @@
 local Bars = BootyActionBars
-local Layout, UI = Bars.Services.BarLayout, Bars.UI.Components
+local Layout, UI = Bars.Services.BarLayout, Bars.UI.ComponentsAPI
 local Config = Bars.Services.BarConfig
 local Editor = {}
 Bars.Modules.Editor = Editor

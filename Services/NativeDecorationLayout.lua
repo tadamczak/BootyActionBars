@@ -98,7 +98,7 @@ end
 function Layout.ResolveBacking(left, top, width, height, scalePct, target)
     target = target or {}
     target.backingLeft, target.backingTop, target.backingWidth, target.backingHeight = left, top, width, height
-    if BootyLib.UI.Components.ExtractedTextures.backgrounds[target.barBackgroundTexture] then
+    if BootyLib.UI.ComponentsAPI.ExtractedTextures.backgrounds[target.barBackgroundTexture] then
         target.backingColumns, target.backingRows, target.backingCount = 1, 1, 1
         target.backingRotated, target.backingStepX, target.backingStepY = false, width, height
         return target
@@ -115,7 +115,7 @@ function Layout.ResolveBacking(left, top, width, height, scalePct, target)
 end
 function Layout.Backing(scene, index)
     if index < 1 or index > scene.backingCount then return end
-    local custom=BootyLib.UI.Components.ExtractedTextures.backgrounds[scene.barBackgroundTexture]
+    local custom=BootyLib.UI.ComponentsAPI.ExtractedTextures.backgrounds[scene.barBackgroundTexture]
     if custom then
         return scene.backingLeft,scene.backingTop,scene.backingWidth,scene.backingHeight,0,1,0,1,false,custom.path
     end
@@ -206,7 +206,7 @@ function Layout.Tile(scene, index)
     if index < 1 or index > scene.count then return end
     local row = math.floor((index - 1) / scene.columns)
     local column = index - 1 - row * scene.columns
-    local custom=BootyLib.UI.Components.ExtractedTextures.backgrounds[scene.buttonBackgroundTexture]
+    local custom=BootyLib.UI.ComponentsAPI.ExtractedTextures.backgrounds[scene.buttonBackgroundTexture]
     if custom then
         return column * scene.step + (scene.buttonSize - scene.socketSize) / 2,
             row * scene.step + (scene.buttonSize - scene.socketSize) / 2, scene.socketSize, scene.socketSize,
@@ -237,7 +237,7 @@ local function EdgeSpan(scene, index, part)
     return math.ceil((span - start) / length - 0.000000001), start, length, scale, path
 end
 function Layout.EdgeCount(scene)
-    local custom = scene and BootyLib.UI.Components.ExtractedTextures.actionBorders[scene.barBorderTexture]
+    local custom = scene and BootyLib.UI.ComponentsAPI.ExtractedTextures.actionBorders[scene.barBorderTexture]
     if not custom or scene.padTop <= 0 then return 8 end
     local count = 4
     for _, side in ipairs(edgeSides) do count = count + EdgeSpan(scene, side, custom.parts[side]) end
@@ -247,7 +247,7 @@ function Layout.Edge(scene, index)
     if index < 1 then return end
     local left, top, right, bottom = scene.left, scene.top, scene.right, scene.bottom
     local innerLeft, innerTop, innerRight, innerBottom = scene.innerLeft, scene.innerTop, scene.innerRight, scene.innerBottom
-    local custom = BootyLib.UI.Components.ExtractedTextures.actionBorders[scene.barBorderTexture]
+    local custom = BootyLib.UI.ComponentsAPI.ExtractedTextures.actionBorders[scene.barBorderTexture]
     if custom and scene.padTop>0 then
         local ordinal = 1
         if index > 8 then

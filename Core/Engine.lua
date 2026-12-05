@@ -642,7 +642,7 @@ local function ContextShown() return Engine.OnContextShow() end
 local function CreateDriver()
     if state.driverFailure then return false, state.driverFailure end
     if not state.driver then
-        state.driver = Bars.UI.Components.CreateContainer("BootyActionBarsContextDriver", UIParent)
+        state.driver = Bars.UI.ComponentsAPI.CreateContainer("BootyActionBarsContextDriver", UIParent)
     end
     local frame = state.driver
     if not state.driverReady then
@@ -1042,7 +1042,7 @@ function Engine.Enable(customBars)
     if state.creationFailure then return false, state.creationFailure end
     local ok, failure = Configure(customBars)
     if not ok then return false, failure end
-    local UI = Bars.UI.Components
+    local UI = Bars.UI.ComponentsAPI
     if type(UI.CreateModel) ~= "function" or type(HasAction) ~= "function" or type(UseAction) ~= "function"
         or type(GetActionTexture) ~= "function" or type(GetActionCooldown) ~= "function" or type(CooldownFrame_SetTimer) ~= "function" then
         return false, "The test bar needs the current BootyLib and native action/cooldown APIs."

@@ -1,5 +1,5 @@
 local Bars = BootyActionBars
-local UI = Bars.UI.Components
+local UI = Bars.UI.ComponentsAPI
 local Appearance = {}
 Bars.Modules.AppearanceSettings = Appearance
 

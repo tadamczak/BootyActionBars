@@ -1,7 +1,7 @@
 local Bars = BootyActionBars
 local Groups = {}
 Bars.Modules.BarGroups = Groups
-local Merging, UI = Bars.Services.BarMerging, Bars.UI.Components
+local Merging, UI = Bars.Services.BarMerging, Bars.UI.ComponentsAPI
 local state = {links = {}, extents = {}, decorations = {}}
 
 local function View(id)

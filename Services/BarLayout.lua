@@ -84,12 +84,12 @@ Define("nativeSlotArtwork", "boolean", false, nil, nil, 2)
 Define("nativeBackground", "boolean", false, nil, nil, 2)
 Define("nativeBorder", "boolean", false, nil, nil, 2)
 local borderValues = {native=true}
-for _, choice in ipairs(BootyLib.UI.Components.ExtractedTextures.actionChoices) do borderValues[choice.value]=true end
+for _, choice in ipairs(BootyLib.UI.ComponentsAPI.ExtractedTextures.actionChoices) do borderValues[choice.value]=true end
 Define("barBorderTexture", "enum", "native", nil, nil, 2, nil, borderValues)
 local backgroundValues = {native=true}
 Layout.BackgroundChoices = {{value="native",text="Native stone"}}
-for _, choice in ipairs(BootyLib.UI.Components.ExtractedTextures.backgroundChoices) do
-    if BootyLib.UI.Components.ExtractedTextures.backgrounds[choice.value] then
+for _, choice in ipairs(BootyLib.UI.ComponentsAPI.ExtractedTextures.backgroundChoices) do
+    if BootyLib.UI.ComponentsAPI.ExtractedTextures.backgrounds[choice.value] then
         backgroundValues[choice.value]=true;table.insert(Layout.BackgroundChoices,choice)
     end
 end

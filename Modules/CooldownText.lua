@@ -1,5 +1,5 @@
 local Bars = BootyActionBars
-local Service, UI = Bars.Services.CooldownTextService, Bars.UI.Components
+local Service, UI = Bars.Services.CooldownTextService, Bars.UI.ComponentsAPI
 local Effects = Bars.Modules.CooldownEffects
 local Config = Bars.Services.BarConfig
 local Module = {}

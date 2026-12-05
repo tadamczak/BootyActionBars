@@ -147,7 +147,7 @@ function Utility.ResolveArtwork(id, record, width, height, shown, target)
     native.ResolveOrnaments(record,target)
     native.ResolveBacking(0, 0, width, height, record.nativeTextureScalePct or 100, target)
     if not background then target.backingCount = 0 end
-    local catalog = BootyLib.UI.Components.ExtractedTextures
+    local catalog = BootyLib.UI.ComponentsAPI.ExtractedTextures
     target.slotPieces = catalog.backgrounds[target.buttonBackgroundTexture] and 1 or 9
     target.edgeCount, target.slotCount = border and native.EdgeCount(target) or 0, slots and definitions[id].count * target.slotPieces or 0
     local borderStyle = catalog.actionBorders[target.barBorderTexture]
@@ -189,7 +189,7 @@ function Utility.ArtworkPiece(scene, index, target)
         local column = slot - row * scene.columns
         local x = column * (scene.cellWidth + scene.spacing) + (scene.cellWidth - scene.slotWidth) / 2
         local y = row * (scene.cellHeight + scene.spacing) + (scene.cellHeight - scene.slotHeight) / 2
-        local custom = BootyLib.UI.Components.ExtractedTextures.backgrounds[scene.buttonBackgroundTexture]
+        local custom = BootyLib.UI.ComponentsAPI.ExtractedTextures.backgrounds[scene.buttonBackgroundTexture]
         if custom then
             target.path = custom.path
             target.x,target.y,target.width,target.height=x,y,scene.slotWidth,scene.slotHeight
