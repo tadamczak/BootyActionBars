@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-dev.63 — 2026-12-05
+
+- Use shared BootyLib artwork and feedback for action buttons.
+
 ## 0.1.0-dev.62 — 2026-12-02
 
 - Fit the Experience / Reputation group to its visible rows so a hidden row no longer blocks screen-edge placement.

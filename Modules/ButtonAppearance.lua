@@ -9,7 +9,6 @@ local fields = {"hoverMode", "hoverSize", "hoverBackgroundShadow", "hoverBorderS
 for _, prefix in ipairs({"rangeIn", "rangeOut", "hover", "border", "titleText", "hotkeyText", "countText", "macroText", "clickHighlight", "clickOutline"}) do
     for _, channel in ipairs({"R", "G", "B", "A"}) do table.insert(fields, prefix .. channel) end
 end
-local defaultHover = "Interface\\Buttons\\ButtonHilight-Square"
 local borderFields = {hoverMode = true, hoverBorder = true, hoverSize = true, hoverBorderSize = true, hoverRadius = true, showButtonBorder = true, borderSize = true, borderRadius = true, buttonRadius = true,
     hoverR = true, hoverG = true, hoverB = true, hoverA = true, borderR = true, borderG = true, borderB = true, borderA = true}
 local hoverFields = {hoverMode = true, hoverSize = true, hoverBackgroundShadow = true, hoverBorderShadow = true,
@@ -84,8 +83,9 @@ local function Border(button, repair)
             outline:ClearAllPoints(); outline:SetPoint("TOPLEFT", button, "TOPLEFT", -expansion, expansion)
             outline:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", expansion, -expansion)
             outline:SetAlpha(alpha)
-        elseif style.borderRadius>0 then outline:SetAlpha(alpha);outline:SetBackdropBorderColor(0,0,0,0)
-        else outline:SetAlpha(1);outline:SetBackdropBorderColor(color[1], color[2], color[3], alpha) end
+        else
+            UI.SetActionButtonOutlineOpacity(outline, alpha, style.borderRadius <= 0 and color or nil)
+        end
     end
     button.appearanceBorderRevision, button.appearanceBorderHovered = style.borderRevision, hover
     button.appearanceBorderReady = true
@@ -117,15 +117,7 @@ local function Feedback(button, repair)
     if native then
         ok, reason = pcall(UI.SetRoundedHoverSurface, button, feedback, false, "shadow", 0, 0, 1, 1, 1, 1)
         if ok then
-            if feedback:SetTexture(defaultHover) == false then error("Native hover texture was declined.") end
-            if feedback:SetTexCoord(0, 1, 0, 1) == false then error("Native hover coordinates were declined.") end
-            feedback:SetBlendMode("ADD")
-            feedback:ClearAllPoints(); feedback:SetAllPoints(button)
-            feedback:SetVertexColor(style.hoverShadowR, style.hoverShadowG, style.hoverShadowB, style.hoverShadowA)
-            local accepted
-            if shown then accepted = feedback:Show() else accepted = feedback:Hide() end
-            local actual = feedback:IsShown()
-            if accepted == false or (actual ~= nil and actual ~= false and actual ~= 0) ~= shown then error("Native hover visibility was declined.") end
+            UI.SetNativeActionButtonHover(button, feedback, shown, style.hoverShadowR, style.hoverShadowG, style.hoverShadowB, style.hoverShadowA)
             if feedback.bootyRoundedHover then feedback.bootyRoundedHover.ready = false end
         end
     else
@@ -195,7 +187,7 @@ function Appearance.SetPressed(button,visible)
     visible=visible~=nil and visible~=false and visible~=0
     local style=button.bar.buttonAppearance
     button.appearancePressed=visible==true
-    Shape(button,button.pressFeedback,"Interface\\Buttons\\UI-Quickslot-Depress",visible and (style.clickNative or button.bindingSelected),0,style.buttonRadius,"OVERLAY")
+    Shape(button,button.pressFeedback,UI.NativeActionButtonTextures.pressed,visible and (style.clickNative or button.bindingSelected),0,style.buttonRadius,"OVERLAY")
     local highlight=button.clickFeedback
     if visible and style.clickHighlight and not highlight then highlight=UI.CreateTexture(button,nil,"OVERLAY");button.clickFeedback=highlight end
     if highlight then UI.SetRoundedHoverSurface(button,highlight,visible and style.clickHighlight,"shadow",style.buttonSize+2*(style.clickHighlightSize-1),style.clickHighlightRadius,style.clickHighlightR,style.clickHighlightG,style.clickHighlightB,style.clickHighlightA) end
@@ -216,7 +208,7 @@ function Appearance.SetChecked(button,checked)
     checked=checked~=nil and checked~=false and checked~=0
     button:SetChecked(checked and 1 or 0)
     if button.bar.buttonAppearance.buttonRadius>0 or button.checkedTexture.bootyRoundedTexture then
-        Shape(button,button.checkedTexture,"Interface\\Buttons\\CheckButtonHilight",checked,0,button.bar.buttonAppearance.buttonRadius,"OVERLAY","ADD")
+        Shape(button,button.checkedTexture,UI.NativeActionButtonTextures.checked,checked,0,button.bar.buttonAppearance.buttonRadius,"OVERLAY","ADD")
     end
 end
 function Appearance.Empty(button,visible)
@@ -233,14 +225,9 @@ function Appearance.InitializeButton(button)
     holder:SetAllPoints(button);holder:SetFrameLevel(button:GetFrameLevel()+8);holder:EnableMouse(false)
     button.cooldownTextHolder=holder
     if not button.bar.buttonAppearance then Style(button.bar) end
-    UI.ApplyDropdownChoiceSurface(button)
-    button:SetBackdropBorderColor(0, 0, 0, 0)
-    local checked = UI.CreateTexture(button, nil, "OVERLAY")
-    checked:SetTexture("Interface\\Buttons\\CheckButtonHilight"); checked:SetBlendMode("ADD")
-    checked:SetAllPoints(button); button:SetCheckedTexture(checked);button.checkedTexture=checked
-    button.hoverFeedback = UI.CreateTexture(button, nil, "OVERLAY")
-    button.hoverFeedback:SetTexture(defaultHover); button.hoverFeedback:SetBlendMode("ADD")
-    button.hoverFeedback:SetAllPoints(button.icon)
+    UI.ApplyNativeActionButtonSurface(button)
+    button.checkedTexture = UI.CreateNativeActionButtonFeedback(button, "checked")
+    button.hoverFeedback = UI.CreateNativeActionButtonFeedback(button, "hover", button.icon)
     button.appearanceHovered = false
     Border(button, true); Feedback(button, true)
     button.appearanceBackground = true
@@ -516,7 +503,7 @@ local function ApplyView(view, drawing, repair)
             button.appearanceBackground = nil
             Appearance.SetPressed(button,button.pressed or button.keyHeld or button.mousePressed or button.bindingSelected)
             Appearance.SetChecked(button,button:GetChecked())
-            button:SetBackdropColor(0.08, 0.08, 0.08, style.buttonBackground and style.buttonRadius==0 and 0.95 or 0)
+            UI.SetNativeActionButtonBackground(button, style.buttonBackground and style.buttonRadius == 0)
             button.appearanceBackground = style.buttonBackground;button.appearanceButtonRadius=style.buttonRadius
         end
         Appearance.SetPressed(button,button.pressed or button.keyHeld or button.mousePressed or button.bindingSelected or false)
