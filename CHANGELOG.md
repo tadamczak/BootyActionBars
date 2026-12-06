@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-dev.65 — 2026-12-06
+
+- Use BootyLib texture controls for action bars and utility artwork while preserving native failure handling. Requires BootyLib 0.2.0-dev.7 or later.
+
 ## 0.1.0-dev.64 — 2026-12-05
 
 - Update shared UI integration. Requires BootyLib 0.2.0-dev.2 or later.

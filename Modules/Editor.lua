@@ -814,7 +814,7 @@ local function GridLine(grid, list, index, vertical)
     if not line then
         line = UI.CreateTexture(grid.frame, nil, "BACKGROUND")
         list[index] = line
-        line:SetTexture(0.6, 0.6, 0.6)
+        UI.SetTextureFill(line, 0.6, 0.6, 0.6)
         line:SetAlpha(0.35)
         if vertical then line:SetWidth(1) else line:SetHeight(1) end
     end

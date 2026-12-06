@@ -269,13 +269,13 @@ local function CopyPaint(source, target)
 end
 local function Geometry(texture, frame, paint)
     texture.appearanceReady = false
-    if texture:SetTexture(paint.path) == false then error("Native action-bar decoration texture was rejected.") end
+    if UI.SetTextureSource(texture, paint.path) == false then error("Native action-bar decoration texture was rejected.") end
     if paint.rotated then
         -- Stock 1.12 TaxiFrame.DrawRouteLine uses the eight-coordinate form
         -- in TL,BL,TR,BR order. Rotate stone uniformly; never stretch its grain.
-        texture:SetTexCoord(paint.left, paint.bottom, paint.right, paint.bottom,
+        UI.SetTextureCoordinates(texture, paint.left, paint.bottom, paint.right, paint.bottom,
             paint.left, paint.top, paint.right, paint.top)
-    else texture:SetTexCoord(paint.left, paint.right, paint.top, paint.bottom) end
+    else UI.SetTextureCoordinates(texture, paint.left, paint.right, paint.top, paint.bottom) end
     texture:ClearAllPoints(); texture:SetPoint(paint.anchor, frame, "TOPLEFT", paint.x, paint.y)
     texture:SetWidth(paint.width); texture:SetHeight(paint.height)
 end

@@ -115,8 +115,8 @@ function Appearance.StyleAccordion(control)
     local refresh = control.RefreshRule
     control.RefreshRule = function(self)
         if refresh then refresh(self) end
-        self.rule:SetHeight(16); self.rule:SetAlpha(1); self.rule:SetVertexColor(1,1,1,1)
-        if self.ruleCap then self.ruleCap:SetAlpha(1); self.ruleCap:SetVertexColor(1,1,1,1) end
+        self.rule:SetHeight(16); self.rule:SetAlpha(1); UI.SetTextureTint(self.rule, 1,1,1,1)
+        if self.ruleCap then self.ruleCap:SetAlpha(1); UI.SetTextureTint(self.ruleCap, 1,1,1,1) end
     end
     control:RefreshRule()
 end
@@ -481,7 +481,7 @@ function Appearance.Create(parent, context)
         end
         if self.gameDefaults then UI.SetButtonEnabled(self.gameDefaults, context.IsAvailable()) end
         for group, control in pairs(self.colors) do
-            control.swatch:SetTexture(layout[group .. "R"], layout[group .. "G"], layout[group .. "B"], 1)
+            UI.SetTextureFill(control.swatch, layout[group .. "R"], layout[group .. "G"], layout[group .. "B"], 1)
             UI.SetButtonEnabled(control, context.IsAvailable())
         end
     end

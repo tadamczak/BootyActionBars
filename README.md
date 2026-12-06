@@ -11,7 +11,7 @@ BootyActionBars is an upcoming action bar addon for WoW 1.12. This early build i
 
 ## Installation
 
-Install `BootyActionBars` and `BootyLib` 0.2.0-dev.2 or later in `Interface/AddOns`, then restart the game. Keep your current action bar addon installed for this build.
+Install `BootyActionBars` and `BootyLib` 0.2.0-dev.7 or later in `Interface/AddOns`, then restart the game. Keep your current action bar addon installed for this build.
 
 Booty Suite is optional. When installed, it adds Action Bars and its settings to the shared Booty window. Otherwise, BootyActionBars has its own minimap icon and window.
 

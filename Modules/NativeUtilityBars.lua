@@ -197,12 +197,12 @@ local function ArtworkGeometry(texture, group, paint)
     if paint.foreground then Foreground(group) end
     texture.utilityArtReady = false
     texture.utilityArtPaintComplete = false
-    if texture:SetTexture(paint.path) == false then error("Native utility artwork texture is unavailable.") end
+    if UI.SetTextureSource(texture, paint.path) == false then error("Native utility artwork texture is unavailable.") end
     local coordinates
     if paint.rotated then
-        coordinates = texture:SetTexCoord(paint.left, paint.bottom, paint.right, paint.bottom,
+        coordinates = UI.SetTextureCoordinates(texture, paint.left, paint.bottom, paint.right, paint.bottom,
             paint.left, paint.top, paint.right, paint.top)
-    else coordinates = texture:SetTexCoord(paint.left, paint.right, paint.top, paint.bottom) end
+    else coordinates = UI.SetTextureCoordinates(texture, paint.left, paint.right, paint.top, paint.bottom) end
     if coordinates == false then error("Native utility artwork coordinates were declined.") end
     if texture:ClearAllPoints() == false or texture:SetPoint("TOPLEFT", frame, "TOPLEFT", paint.x, -paint.y) == false then
         error("Native utility artwork anchors were declined.")

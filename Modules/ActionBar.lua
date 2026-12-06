@@ -34,7 +34,7 @@ function ActionBar.SetDragPreview(texture,cancel)
             dragPreview.ready=true
         end
         dragPreview.cancel=cancel
-        dragPreview.icon:SetTexture(texture);DragPosition();dragPreview:SetScript("OnUpdate",DragTick);dragPreview:Show()
+        UI.SetTextureSource(dragPreview.icon, texture);DragPosition();dragPreview:SetScript("OnUpdate",DragTick);dragPreview:Show()
     elseif dragPreview then dragPreview.cancel=nil;dragPreview:SetScript("OnUpdate",nil);dragPreview:Hide() end
     return true
 end
