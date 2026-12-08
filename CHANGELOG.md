@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-dev.66 — 2026-12-08
+
+- Organize action bars, pet/forms, native UI ownership, keybindings, layout and appearance into feature-owned controllers and services without changing saved layouts or controls.
+
 ## 0.1.0-dev.65 — 2026-12-06
 
 - Use BootyLib texture controls for action bars and utility artwork while preserving native failure handling. Requires BootyLib 0.2.0-dev.7 or later.
