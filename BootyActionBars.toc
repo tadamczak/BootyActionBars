@@ -2,7 +2,7 @@
 ## Title: BootyActionBars
 ## Notes: Optional action, pet and form bars with separate keys and native-button hiding. Standalone or integrated into Booty Suite. Early development build.
 ## Author: Mukla
-## Version: 0.1.0-dev.66
+## Version: 0.1.0-dev.67
 ## Dependencies: BootyLib
 ## SavedVariables: BootyActionBarsDB
 
@@ -27,11 +27,14 @@ Features\Appearance\CooldownEffectsController.lua
 Features\Appearance\CooldownTextController.lua
 Features\Appearance\NativeDecorationLayoutService.lua
 Features\Appearance\ButtonAppearanceController.lua
+Features\Layout\BarSurfaceAPI.lua
+Features\Keybindings\BindingTargetAPI.lua
 Features\ActionBars\ActionBarScreen.lua
 Features\NativeUI\NativeBarController.lua
 Features\NativeUI\NativeArtworkController.lua
 Features\NativeUI\NativeSpecialBarsController.lua
 Features\NativeUI\NativeUtilityBarsController.lua
+Features\ActionBars\ActionBarsProfilingAPI.lua
 Features\ActionBars\ActionBarsController.lua
 Features\Layout\LayoutEditorController.lua
 Features\Behaviors\BehaviorEditorController.lua
@@ -39,14 +42,18 @@ Features\PetStance\PetStanceController.lua
 Features\Layout\BarGroupsController.lua
 Features\Keybindings\BindingEditorController.lua
 Features\NativeUI\NativeVisibilityController.lua
-Features\ActionBars\ActionBarsRuntimeController.lua
+Features\Layout\BarConfigurationController.lua
+Features\ActionBars\ActionCommandsController.lua
 Features\PetStance\PetStanceCommandsController.lua
 Features\Layout\LayoutCommandsController.lua
 Features\Layout\LayoutProfilesController.lua
 Features\Behaviors\BehaviorCommandsController.lua
 Features\Keybindings\BindingCommandsController.lua
 Features\Settings\ActionBarsCommandsController.lua
+Features\Settings\SettingsController.lua
 Core\ActionBarsLifecycleController.lua
+Core\ActionBarsCompositionAPI.lua
+Core\ActionBarsCompatibilityAPI.lua
 Core\Settings.lua
 Features\Settings\GeneralSettingsScreen.lua
 Features\Appearance\AppearanceSettingsScreen.lua

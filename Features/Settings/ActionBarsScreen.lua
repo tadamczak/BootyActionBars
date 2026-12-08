@@ -17,14 +17,14 @@ function Overview.Create(parent, host)
         return ok, failure, skipRefresh
     end
     local function EndEditors()
-        local ok, failure = Bars.Modules.Editor.CancelPending()
-        local utilities = Bars.Modules.NativeUtilityBars
+        local ok, failure = Bars.APIs.Editor.CancelPending()
+        local utilities = Bars.APIs.NativeUtilityBars
         if utilities then
             local cancelled, reason = utilities.CancelPending()
             if not cancelled then ok, failure = false, reason end
         end
-        if Bars.Modules.BindingEditor then
-            local cancelled, reason = Bars.Modules.BindingEditor.Cancel()
+        if Bars.APIs.BindingEditor then
+            local cancelled, reason = Bars.APIs.BindingEditor.Cancel()
             if not cancelled then ok, failure = false, failure and tostring(failure) .. " Binding cleanup: " .. tostring(reason) or reason end
         end
         if not ok and failure then host.Print(failure) end
@@ -32,7 +32,7 @@ function Overview.Create(parent, host)
     end
     local function Panel(id)
         if not view.panels[id] then
-            local factory = id == "general" and Bars.Modules.GeneralSettings or id == "bars" and Bars.Modules.BarSettings or Bars.Modules.KeybindingSettings
+            local factory = id == "general" and Bars.APIs.GeneralSettings or id == "bars" and Bars.APIs.BarSettings or Bars.APIs.KeybindingSettings
             view.panels[id] = factory.Create(body, host, view)
         end
         return view.panels[id]
@@ -56,15 +56,15 @@ function Overview.Create(parent, host)
     end
     local unlockRow=UI.CreateContainer(nil,navigation);unlockRow:SetHeight(26)
     local unlock=UI.Settings.CreateCheckbox(unlockRow,0,0,"Unlock","editing",nil,{
-        ensure=function() end,get=Bars.Core.Runtime.IsLayoutUnlocked,
-        set=function(_,value) return view.Complete(Bars.Core.Runtime.SetEditEnabled(value)) end})
+        ensure=function() end,get=Bars.APIs.Layout.IsLayoutUnlocked,
+        set=function(_,value) return view.Complete(Bars.APIs.Layout.SetEditEnabled(value)) end})
     unlockRow:SetWidth(unlock:GetWidth()+8+math.ceil(unlock.label:GetStringWidth()))
     table.insert(view.tabRow,unlockRow);view.editCheckbox,view.unlockRow=unlock,unlockRow
     UI.AttachTooltip(unlock,"Unlock","Move enabled bars. Selection persists across tabs and window minimization until you lock it.")
     function view:OnResize()
         if not frame:IsVisible() then return end
-        self.editCheckbox:SetChecked(Bars.Core.Runtime.IsLayoutUnlocked() and 1 or nil)
-        UI.Settings.SetCheckboxEnabled(self.editCheckbox,Bars.Core.Runtime.IsLayoutUnlocked() or Bars.Core.Runtime.IsAvailable() and Bars.Core.Engine.GetState().active==true)
+        self.editCheckbox:SetChecked(Bars.APIs.Layout.IsLayoutUnlocked() and 1 or nil)
+        UI.Settings.SetCheckboxEnabled(self.editCheckbox,Bars.APIs.Layout.IsLayoutUnlocked() or Bars.APIs.Lifecycle.IsAvailable() and Bars.APIs.Engine.IsActive()==true)
         local width, height = UI.GetFrameSpan(parent); width, height = math.max(1, width), math.max(1, height)
         frame:SetWidth(width); frame:SetHeight(height)
         for _, item in ipairs(tabs) do
@@ -86,12 +86,12 @@ function Overview.Create(parent, host)
     end
     function view:Refresh()
         if not frame:IsVisible() then return end
-        self.editCheckbox:SetChecked(Bars.Core.Runtime.IsLayoutUnlocked() and 1 or nil)
-        UI.Settings.SetCheckboxEnabled(self.editCheckbox,Bars.Core.Runtime.IsLayoutUnlocked() or Bars.Core.Runtime.IsAvailable() and Bars.Core.Engine.GetState().active==true)
+        self.editCheckbox:SetChecked(Bars.APIs.Layout.IsLayoutUnlocked() and 1 or nil)
+        UI.Settings.SetCheckboxEnabled(self.editCheckbox,Bars.APIs.Layout.IsLayoutUnlocked() or Bars.APIs.Lifecycle.IsAvailable() and Bars.APIs.Engine.IsActive()==true)
         Panel(self.activeTab):Refresh(true); self:OnResize()
     end
     function view:Show()
-        if not Bars.Core.Runtime.IsAvailable() then return false end
+        if not Bars.APIs.Lifecycle.IsAvailable() then return false end
         frame:Show(); self:SelectTab(self.activeTab); return true
     end
     function view:Hide()
@@ -103,10 +103,15 @@ function Overview.Create(parent, host)
         EndEditors(); for _, panel in pairs(view.panels) do panel:Hide() end
     end)
     frame:SetScript("OnShow", function() view:SelectTab(view.activeTab) end)
-    if Bars.Modules.BindingEditor then Bars.Modules.BindingEditor.SetObserver(function()
-        local ok, failure = Bars.Core.Runtime.RestoreLayoutUnlock()
+    if Bars.APIs.BindingEditor then Bars.APIs.BindingEditor.SetObserver(function()
+        local ok, failure = Bars.APIs.Layout.RestoreLayoutUnlock()
         if not ok and failure then host.Print(failure) end
         view:RefreshBindings()
     end) end
     frame:Hide(); return view
 end
+
+Bars.APIs = Bars.APIs or {}
+Bars.APIs.Overview = {
+    Create = Overview.Create,
+}

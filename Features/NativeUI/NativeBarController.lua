@@ -427,3 +427,13 @@ function NativeBar.SetFailureObserver(callback)
     failureObserver = callback
     return true
 end
+
+Bars.APIs = Bars.APIs or {}
+Bars.APIs.NativeBar = {
+    IsGuardScript = NativeBar.IsGuardScript,
+    Check = NativeBar.Check,
+    Sync = NativeBar.Sync,
+    Acquire = NativeBar.Acquire,
+    Release = NativeBar.Release,
+    SetFailureObserver = NativeBar.SetFailureObserver,
+}

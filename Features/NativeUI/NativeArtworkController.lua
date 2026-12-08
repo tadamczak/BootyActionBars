@@ -232,3 +232,9 @@ function Artwork.Release()
     return ok, failure
 end
 function Artwork.GetState() return state end
+
+Bars.APIs = Bars.APIs or {}
+Bars.APIs.NativeArtwork = {
+    Sync = Artwork.Sync,
+    Release = Artwork.Release,
+}

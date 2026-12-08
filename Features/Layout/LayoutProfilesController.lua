@@ -2,14 +2,13 @@ local Bars = BootyActionBars
 local Controller = {}
 Bars.Modules.LayoutProfileCommands = Controller
 
--- Bind once at startup; runtime methods retain their original identities and state.
-function Controller.Attach(Runtime, context)
-    local state = context.state
-    local RefreshView = context.RefreshView
-    local CallLifecycle = context.CallLifecycle
-    local SyncEngine = context.SyncEngine
+function Controller.Create(dependencies)
+    local api, state = {}, {}
+    local RefreshView = dependencies.Settings.Refresh
+    local CallLifecycle = dependencies.call
+    local SyncEngine = dependencies.synchronize
 
-    function Runtime.SaveLayoutProfile(name, replace)
+    function api.SaveLayoutProfile(name, replace)
         local store, failure = Bars.Database.Ensure()
         if not store then return false, failure end
         local ok, result = Bars.Services.LayoutProfiles.Save(store, name, replace)
@@ -18,7 +17,7 @@ function Controller.Attach(Runtime, context)
         return ok, result
     end
 
-    function Runtime.DeleteLayoutProfile(name)
+    function api.DeleteLayoutProfile(name)
         local store, failure = Bars.Database.Ensure()
         if not store then return false, failure end
         local ok, result = Bars.Services.LayoutProfiles.Delete(store, name)
@@ -43,19 +42,19 @@ function Controller.Attach(Runtime, context)
         return not service or service.Equal(reference, snapshot)
     end
     local function ApplyLayoutSnapshot(snapshot)
-        if not Runtime.IsAvailable() then return false, "BootyActionBars is stopped or waiting for login." end
+        if not dependencies.Lifecycle.IsAvailable() then return false, "BootyActionBars is stopped or waiting for login." end
         local store, failure = Bars.Database.Ensure()
         if not store then return false, failure end
         local prepared, reason = Bars.Services.LayoutProfiles.Prepare(snapshot, store.barLayouts, store.globalLayout, store.barBehaviors)
         if not prepared then return false, reason end
-        local ended, endFailure = Bars.Modules.Editor.End()
+        local ended, endFailure = Bars.APIs.Editor.End()
         if not ended then return false, endFailure end
-        if Bars.Modules.NativeUtilityBars then
-            ended, endFailure = CallLifecycle(Bars.Modules.NativeUtilityBars.SetEditing, false, false)
+        if Bars.APIs.NativeUtilityBars then
+            ended, endFailure = CallLifecycle(Bars.APIs.NativeUtilityBars.SetEditing, false, false)
             if not ended then return false, endFailure end
         end
-        if Bars.Modules.BindingEditor then
-            ended, endFailure = Bars.Modules.BindingEditor.Cancel()
+        if Bars.APIs.BindingEditor then
+            ended, endFailure = Bars.APIs.BindingEditor.Cancel()
             if not ended then return false, endFailure end
         end
         local oldLayouts, oldCustom, oldSpecial = store.barLayouts, store.customBars, store.specialBars
@@ -78,7 +77,7 @@ function Controller.Attach(Runtime, context)
         local oldBehaviorValues = Bars.Services.BehaviorService.Copy(oldBehaviors)
         local preparedBehaviors = prepared.replaceBehaviors and Bars.Services.BehaviorService.Copy(prepared.barBehaviors) or nil
         local enabled = store.trialBarEnabled
-        local stopped, stopFailure = CallLifecycle(Bars.Core.Engine.Disable)
+        local stopped, stopFailure = CallLifecycle(Bars.APIs.Engine.Disable)
         if not stopped then return false, stopFailure end
         if BootyActionBarsDB ~= store or store.mainBarFollowClient ~= oldFollowing or not OwnsBehaviors(store, oldBehaviors, oldBehaviorValues)
             or not OwnsUtilities(store, oldUtilities, utilityValues) or not OwnsMerges(store, oldMerges, mergeValues)
@@ -98,7 +97,7 @@ function Controller.Attach(Runtime, context)
         if prepared.replaceMerges then store.barMerges = prepared.barMerges end
         if prepared.replaceMergeStyles then store.mergeStyleOverrides = prepared.mergeStyleOverrides end
         if prepared.replaceMergeSides then store.mergeSides = prepared.mergeSides end
-        Bars.Core.Engine.MarkLayoutChanged()
+        Bars.APIs.Engine.MarkLayoutChanged()
         local ok, message = CallLifecycle(SyncEngine)
         local owned = BootyActionBarsDB == store and store.barLayouts == prepared.barLayouts
             and store.customBars == prepared.customBars and store.specialBars == prepared.specialBars
@@ -112,7 +111,7 @@ function Controller.Attach(Runtime, context)
             and store.mergeSides == expectedSides and Bars.Services.BarMerging.EqualSides(expectedSides, expectedSideValues)
         if ok and owned then return true end
         local firstFailure = message or "Layout settings ownership changed while loading."
-        local cleaned, cleanupFailure = CallLifecycle(Bars.Core.Engine.Disable)
+        local cleaned, cleanupFailure = CallLifecycle(Bars.APIs.Engine.Disable)
         if not cleaned then firstFailure = tostring(firstFailure) .. " Cleanup: " .. tostring(cleanupFailure) end
         if BootyActionBarsDB == store then
             if store.barLayouts == prepared.barLayouts then store.barLayouts = oldLayouts end
@@ -136,7 +135,7 @@ function Controller.Attach(Runtime, context)
         return false, firstFailure
     end
 
-    function Runtime.LoadLayoutProfile(name)
+    function api.LoadLayoutProfile(name)
         local normalized, reason = Bars.Services.LayoutProfiles.Name(name)
         if not normalized then return false, reason end
         local store, failure = Bars.Database.Ensure()
@@ -151,11 +150,14 @@ function Controller.Attach(Runtime, context)
         return ok, message
     end
 
-    function Runtime.UndoLayoutProfile()
+    function api.UndoLayoutProfile()
         if not state.layoutUndo then return false, "No loaded layout can be undone in this session." end
         local ok, failure = ApplyLayoutSnapshot(state.layoutUndo)
         if ok then state.layoutUndo, state.loadedLayoutProfile = nil, nil end
         RefreshView()
         return ok, failure
     end
+    function api.GetRevision() return state.profileRevision or 0 end
+    function api.HasUndo() return state.layoutUndo ~= nil end
+    return api
 end

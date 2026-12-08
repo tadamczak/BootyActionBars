@@ -236,7 +236,7 @@ function Appearance.Create(parent, context)
                 end})
         row.kind, row.control, row.key = "slider", control, key
         view.sliders[key] = control
-        Bars.Modules.BarSettings.ConfigureColumnSlider(control, function(value)
+        Bars.APIs.BarSettings.ConfigureColumnSlider(control, function(value)
             local ok, failure = (setter or function(item) return context.SetPreference(key, item) end)(value)
             Complete(ok, failure, ok == true)
         end, getter or function() local layout = context.GetLayout(); return layout and layout[key] or low end)
@@ -276,8 +276,8 @@ function Appearance.Create(parent, context)
         end
     end
     local function LayoutFor(id)
-        if id == "global" then return Bars.Core.Runtime.GetGlobalLayout() end
-        return Bars.Core.Runtime.GetBarLayout(id)
+        if id == "global" then return Bars.APIs.Layout.GetGlobalLayout() end
+        return Bars.APIs.Layout.GetBarLayout(id)
     end
     local function Owns(entry)
         return view.picker == entry and ColorPickerFrame
@@ -487,3 +487,13 @@ function Appearance.Create(parent, context)
     end
     return view
 end
+
+Bars.APIs = Bars.APIs or {}
+Bars.APIs.AppearanceSettings = {
+    MeasureRow = Appearance.MeasureRow,
+    LayoutRow = Appearance.LayoutRow,
+    StyleAccordion = Appearance.StyleAccordion,
+    Section = Appearance.Section,
+    LayoutSection = Appearance.LayoutSection,
+    Create = Appearance.Create,
+}

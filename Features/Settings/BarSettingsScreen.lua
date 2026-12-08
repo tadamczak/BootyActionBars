@@ -1,5 +1,5 @@
 local Bars = BootyActionBars
-local UI, Runtime = Bars.UI.ComponentsAPI, Bars.Core.Runtime
+local UI = Bars.UI.ComponentsAPI
 local BarSettings = {}
 Bars.Modules.BarSettings = BarSettings
 local Utility = Bars.Services.UtilityLayout
@@ -57,11 +57,11 @@ function BarSettings.Create(parent, host, owner)
             {ensure = function() end, get = getter, set = function(_, value) Complete(setter(value)) end})
     end
     local function GetLayout()
-        if view.selected == "global" then return Runtime.GetGlobalLayout() end
-        if type(view.selected) == "number" then return Runtime.GetBarLayout(view.selected) end
+        if view.selected == "global" then return Bars.APIs.Layout.GetGlobalLayout() end
+        if type(view.selected) == "number" then return Bars.APIs.Layout.GetBarLayout(view.selected) end
     end
     local function IsAvailable()
-        return Runtime.IsAvailable() and (not Merging.ValidID(view.selected) or Runtime.GetMergeOwner(view.selected) == view.selected or not Runtime.GetUseGroupSettings(view.selected))
+        return Bars.APIs.Lifecycle.IsAvailable() and (not Merging.ValidID(view.selected) or Bars.APIs.Layout.GetMergeOwner(view.selected) == view.selected or not Bars.APIs.Layout.GetUseGroupSettings(view.selected))
     end
     local mergeChoices = {{value = "none", text = "None"}}
     for index = 3, table.getn(identities) do local id = identities[index]; table.insert(mergeChoices, {value = id, text = Name(id)}) end
@@ -71,7 +71,7 @@ function BarSettings.Create(parent, host, owner)
         getValue = function()
             local id = view.selected
             if not Merging.ValidID(id) then return "none" end
-            local primary = Runtime.GetMergeOwner(id)
+            local primary = Bars.APIs.Layout.GetMergeOwner(id)
             return primary == id and "none" or primary
         end,
         onSelect = function(value)
@@ -81,7 +81,7 @@ function BarSettings.Create(parent, host, owner)
                 closed, failure = view.behaviors:Close()
                 if closed == false then return Complete(false, failure) end
             end
-            return Complete(Runtime.SetBarMerge(view.selected, value ~= "none" and value or nil))
+            return Complete(Bars.APIs.Layout.SetBarMerge(view.selected, value ~= "none" and value or nil))
         end, onChanged = function() view:Refresh() end})
     mergeLabel:ClearAllPoints(); mergeLabel:SetPoint("TOPLEFT", mergeRegion, "TOPLEFT", 0, 0); mergeLabel:SetHeight(16)
     view.mergeChoice, view.mergeRegion = mergeChoice, mergeRegion
@@ -90,34 +90,34 @@ function BarSettings.Create(parent, host, owner)
         step = 22, buttonOffset = 0, labelValue = true,
         choices = {{value = "grid", text = "Same grid"}, {value = "top", text = "Top"},
             {value = "bottom", text = "Bottom"}, {value = "left", text = "Left"}, {value = "right", text = "Right"}},
-        getValue = function() return Runtime.GetMergeSide(view.selected) or (Config.ValidOrdinaryID(view.selected) and "grid" or "bottom") end,
-        onSelect = function(value) return Complete(Runtime.SetMergeSide(view.selected, value ~= "grid" and value or nil)) end,
+        getValue = function() return Bars.APIs.Layout.GetMergeSide(view.selected) or (Config.ValidOrdinaryID(view.selected) and "grid" or "bottom") end,
+        onSelect = function(value) return Complete(Bars.APIs.Layout.SetMergeSide(view.selected, value ~= "grid" and value or nil)) end,
         onChanged = function() view:Refresh() end})
     sideLabel:ClearAllPoints(); sideLabel:SetPoint("TOPLEFT", mergeRegion, "TOPLEFT", 0, -54); sideLabel:SetHeight(16)
     view.sideChoice, view.sideLabel = sideChoice, sideLabel
-    local useGroup = Checkbox(mergeRegion, "Use group settings", "useGroupSettings", function() return Runtime.GetUseGroupSettings(view.selected) end,
-        function(value) return Runtime.SetUseGroupSettings(view.selected, value) end)
+    local useGroup = Checkbox(mergeRegion, "Use group settings", "useGroupSettings", function() return Bars.APIs.Layout.GetUseGroupSettings(view.selected) end,
+        function(value) return Bars.APIs.Layout.SetUseGroupSettings(view.selected, value) end)
     useGroup:SetPoint("TOPLEFT", mergeRegion, "TOPLEFT", 0, -108)
     UI.AttachTooltip(useGroup, "Use group settings", "Uncheck to keep this member's own appearance. Ordinary members with independent settings keep a separate grid inside the same movable group.")
     view.useGroup = useGroup
     local function SetPreference(key, value)
-        if view.selected == "global" then return Runtime.SetGlobalLayout(key, value) end
+        if view.selected == "global" then return Bars.APIs.Layout.SetGlobalLayout(key, value) end
         if type(view.selected) ~= "number" then return false, "Choose an action bar or Global Settings." end
-        if key == "scalePct" then return Runtime.SetBarScale(view.selected, value) end
-        if key == "columns" then return Runtime.SetBarColumns(view.selected, value) end
-        if key == "spacing" then return Runtime.SetBarSpacing(view.selected, value) end
-        if Bars.Services.BarLayout.ValidDisplayKey(key) then return Runtime.SetBarDisplay(view.selected, key, value) end
-        return Runtime.SetBarAppearance(view.selected, key, value)
+        if key == "scalePct" then return Bars.APIs.Layout.SetBarScale(view.selected, value) end
+        if key == "columns" then return Bars.APIs.Layout.SetBarColumns(view.selected, value) end
+        if key == "spacing" then return Bars.APIs.Layout.SetBarSpacing(view.selected, value) end
+        if Bars.Services.BarLayout.ValidDisplayKey(key) then return Bars.APIs.Layout.SetBarDisplay(view.selected, key, value) end
+        return Bars.APIs.Layout.SetBarAppearance(view.selected, key, value)
     end
     local unlock = owner.editCheckbox
     local grid = Checkbox(tools, "Show grid", "showGrid", function()
         local store = Bars.Database.Ensure(); return store and store.editorOptions.showGrid == true
-    end, function(value) return Runtime.SetEditorOption("showGrid", value) end)
+    end, function(value) return Bars.APIs.Layout.SetEditorOption("showGrid", value) end)
     local anchors = Checkbox(tools, "Show anchors", "showAnchors", function()
         local store = Bars.Database.Ensure(); return store and store.editorOptions.showAnchors == true
-    end, function(value) return Runtime.SetEditorOption("showAnchors", value) end)
+    end, function(value) return Bars.APIs.Layout.SetEditorOption("showAnchors", value) end)
     local toolChecks = {grid, anchors}
-    local toolSection = Bars.Modules.AppearanceSettings.Section(tools, "Layout editing", {Complete = Complete, Expanded = true})
+    local toolSection = Bars.APIs.AppearanceSettings.Section(tools, "Layout editing", {Complete = Complete, Expanded = true})
     for _, check in ipairs(toolChecks) do
         local row = UI.CreateContainer(nil, tools); row:SetHeight(32)
         check:SetParent(row)
@@ -138,24 +138,24 @@ function BarSettings.Create(parent, host, owner)
     local show = Checkbox(mergeRegion, "Show Action Bar", "visible", IsShown, function(value)
         local id = view.selected
         if type(id) ~= "number" then return false, "Choose an action bar." end
-        if id == 1 then return Runtime.SetMainBarShown(value) end
-        if id == 7 or id == 8 then return Runtime.SetSpecialBar(id == 7 and "pet" or "stance", value) end
-        return Runtime.SetCustomBar(id, value)
+        if id == 1 then return Bars.APIs.ActionCommands.SetMainBarShown(value) end
+        if id == 7 or id == 8 then return Bars.APIs.PetStanceCommands.SetSpecialBar(id == 7 and "pet" or "stance", value) end
+        return Bars.APIs.ActionCommands.SetCustomBar(id, value)
     end)
     local useGlobal = Checkbox(mergeRegion, "Use Global Settings", "useGlobalLayout", function()
         local layout = GetLayout(); return layout and layout.useGlobalLayout == true
     end, function(value)
         if type(view.selected) ~= "number" then return false, "Choose an action bar." end
-        return Runtime.SetUseGlobalLayout(view.selected, value)
+        return Bars.APIs.Layout.SetUseGlobalLayout(view.selected, value)
     end)
     local reset = UI.CreateButton(mergeRegion, nil, "Reset local layout", 136, 24); UI.StyleActionButton(reset)
     reset:SetScript("OnClick", function()
         if type(view.selected) ~= "number" then return Complete(false, "Choose an action bar.") end
-        return Complete(Runtime.ResetBarLayout(view.selected))
+        return Complete(Bars.APIs.Layout.ResetBarLayout(view.selected))
     end)
     UI.AttachTooltip(reset, "Reset local layout", "Reset position and individual layout. Global choice, actions and keys are retained.")
     local copy = UI.CreateButton(mergeRegion, nil, "Copy Global Settings", 160, 24); UI.StyleActionButton(copy)
-    copy:SetScript("OnClick", function() return Complete(Runtime.CopyGlobalSettings(view.selected)) end)
+    copy:SetScript("OnClick", function() return Complete(Bars.APIs.Layout.CopyGlobalSettings(view.selected)) end)
     UI.AttachTooltip(copy, "Copy Global Settings", "Replace this bar's individual appearance with a snapshot of Global Settings. Position, visibility, actions, bindings and behaviors stay unchanged. Global following is turned off.")
     local function Row(control, kind, label)
         local row = UI.CreateContainer(nil, mergeRegion)
@@ -171,17 +171,17 @@ function BarSettings.Create(parent, host, owner)
     view.actions, view.copyButton = {copy, reset}, copy
     for _, rows in ipairs({view.mergeRows, view.checkRows}) do
         rows.bootyMaxColumns = table.getn(rows)
-        rows.bootyMeasureItem, rows.bootyLayoutItem = Bars.Modules.AppearanceSettings.MeasureRow, Bars.Modules.AppearanceSettings.LayoutRow
+        rows.bootyMeasureItem, rows.bootyLayoutItem = Bars.APIs.AppearanceSettings.MeasureRow, Bars.APIs.AppearanceSettings.LayoutRow
     end
     local section
     local function AddSection(value)
-        value.items = {bootyMaxColumns = 3, bootyMeasureItem = Bars.Modules.AppearanceSettings.MeasureRow,
-            bootyLayoutItem = Bars.Modules.AppearanceSettings.LayoutRow}
+        value.items = {bootyMaxColumns = 3, bootyMeasureItem = Bars.APIs.AppearanceSettings.MeasureRow,
+            bootyLayoutItem = Bars.APIs.AppearanceSettings.LayoutRow}
         table.insert(view.sections, value); table.insert(view.rows, value.heading)
         for _, row in ipairs(value.rows) do table.insert(view.rows, row) end
     end
     local function Section(caption)
-        section = Bars.Modules.AppearanceSettings.Section(settings, caption, {Complete = Complete,
+        section = Bars.APIs.AppearanceSettings.Section(settings, caption, {Complete = Complete,
             Close = function() if view.appearance then return view.appearance:Close() end; return true end})
         AddSection(section)
     end
@@ -205,13 +205,13 @@ function BarSettings.Create(parent, host, owner)
                 function() local layout = GetLayout(); return layout and layout[key] end)
         end
     end
-    local appearance = Bars.Modules.AppearanceSettings.Create(settings, {
+    local appearance = Bars.APIs.AppearanceSettings.Create(settings, {
         GetLayout = GetLayout, GetSelection = function() return view.selected end,
         SetPreference = SetPreference, Complete = Complete, IsAvailable = IsAvailable,
-        ApplyGameDefaults = function() return Runtime.ApplyGameButtonDefaults(view.selected) end,
+        ApplyGameDefaults = function() return Bars.APIs.Layout.ApplyGameButtonDefaults(view.selected) end,
         SetColor = function(id, group, rgba)
-            if id == "global" then return Runtime.SetGlobalColor(group, rgba) end
-            return Runtime.SetBarColor(id, group, rgba)
+            if id == "global" then return Bars.APIs.Layout.SetGlobalColor(group, rgba) end
+            return Bars.APIs.Layout.SetBarColor(id, group, rgba)
         end,
     })
     AddSection(appearance.sections[1])
@@ -226,13 +226,13 @@ function BarSettings.Create(parent, host, owner)
     end
     for index = 2, table.getn(appearance.sections) do AddSection(appearance.sections[index]) end
     view.appearance = appearance
-    local behaviors = Bars.Modules.BehaviorSettings.Create(canvas, {
+    local behaviors = Bars.APIs.BehaviorSettings.Create(canvas, {
         GetSelection = function() return view.selected end, Complete = Complete,
-        IsAvailable = function() return Runtime.IsAvailable() and Runtime.GetMergeOwner(view.selected) == view.selected end,
+        IsAvailable = function() return Bars.APIs.Lifecycle.IsAvailable() and Bars.APIs.Layout.GetMergeOwner(view.selected) == view.selected end,
         Prepare = function() return appearance:Close() end,
     })
     view.behaviors = behaviors
-    local utility = Utility and Bars.Modules.UtilitySettings.Create(canvas, {GetSelection = function() return view.selected end, Complete = Complete})
+    local utility = Utility and Bars.APIs.UtilitySettings.Create(canvas, {GetSelection = function() return view.selected end, Complete = Complete})
     view.utility, owner.utilitySettings = utility, utility
     for _, id in ipairs(identities) do
         local button = UI.CreateSelectionButton(list, nil, Name(id), 124, 26); UI.SetButtonLabelInsets(button, 8, 4)
@@ -274,7 +274,7 @@ function BarSettings.Create(parent, host, owner)
         description:SetWidth(usable)
         description:SetHeight(UI.MeasureTextHeight(description, usable)); local top = Place(description, usable, 40) + 16
         if view.selected == "layout" then
-            local height = Bars.Modules.AppearanceSettings.LayoutSection(toolSection, tools, 0, usable)
+            local height = Bars.APIs.AppearanceSettings.LayoutSection(toolSection, tools, 0, usable)
             tools:SetHeight(height); return Place(tools, usable, top) + 12
         end
         if mergeRegion:IsShown() then
@@ -291,7 +291,7 @@ function BarSettings.Create(parent, host, owner)
         if settings:IsShown() then
             local content = 0
             for _, group in ipairs(view.sections) do
-                content = Bars.Modules.AppearanceSettings.LayoutSection(group, settings, content, usable)
+                content = Bars.APIs.AppearanceSettings.LayoutSection(group, settings, content, usable)
             end
             settings:SetHeight(content); top = Place(settings, usable, top) + 8
         end
@@ -330,12 +330,12 @@ function BarSettings.Create(parent, host, owner)
         if not frame:IsVisible() then return end
         local id, store = self.selected, Bars.Database.Ensure()
         local isLayout, isGlobal, isUtility = id == "layout", id == "global", IsUtility(id)
-        local merged = Merging.ValidID(id) and Runtime.GetMergeOwner(id) ~= id
+        local merged = Merging.ValidID(id) and Bars.APIs.Layout.GetMergeOwner(id) ~= id
         for key, button in pairs(self.buttons) do UI.StyleWarmListRow(button, key == id) end
         title:SetText(Name(id))
         description:SetText(isLayout and "Unlock to position bars. Show anchors also reveals hidden bars."
             or isGlobal and "Shared appearance for bars using Global Settings. Each bar keeps its own position."
-            or merged and "Part of " .. Name(Runtime.GetMergeOwner(id)) .. ". The primary bar controls movement and visibility. Uncheck Use group settings to customize this member."
+            or merged and "Part of " .. Name(Bars.APIs.Layout.GetMergeOwner(id)) .. ". The primary bar controls movement and visibility. Uncheck Use group settings to customize this member."
             or isUtility and "Native controls keep their original actions. Show controls visibility of this bar and its merged members."
             or id == 1 and "Main's page and form fallback is configured in Behaviors below. Custom rules take priority. Show Main Action Bar controls visibility of Main and all its merged members."
             or (id == 7 or id == 8) and "Available pet or form actions appear here. Show controls this bar and its merged members. Layout / Show anchors also positions an absent bar."
@@ -345,19 +345,19 @@ function BarSettings.Create(parent, host, owner)
         behaviors:Refresh()
         if Merging.ValidID(id) then
             mergeRegion:Show()
-            local primary = Runtime.GetMergeOwner(id)
+            local primary = Bars.APIs.Layout.GetMergeOwner(id)
             mergeChoice.label:SetText(primary == id and "None" or Name(primary))
-            UI.SetButtonEnabled(mergeChoice, Runtime.IsAvailable())
+            UI.SetButtonEnabled(mergeChoice, Bars.APIs.Lifecycle.IsAvailable())
             self.sideChoice:Show(); self.sideLabel:Show(); useGroup:Show()
-            local selectedSide = Runtime.GetMergeSide(id) or (Config.ValidOrdinaryID(id) and "grid" or "bottom")
+            local selectedSide = Bars.APIs.Layout.GetMergeSide(id) or (Config.ValidOrdinaryID(id) and "grid" or "bottom")
             self.sideChoice.label:SetText(selectedSide == "grid" and "Same grid" or selectedSide == "top" and "Top" or selectedSide == "left" and "Left" or selectedSide == "right" and "Right" or "Bottom")
-            UI.SetButtonEnabled(self.sideChoice, Runtime.IsAvailable() and merged)
+            UI.SetButtonEnabled(self.sideChoice, Bars.APIs.Lifecycle.IsAvailable() and merged)
             UI.SetButtonEnabled(self.sideChoice.panel.options[1], Config.ValidOrdinaryID(id))
-            useGroup:SetChecked(Runtime.GetUseGroupSettings(id) and 1 or nil)
-            UI.Settings.SetCheckboxEnabled(useGroup, Runtime.IsAvailable() and merged)
+            useGroup:SetChecked(Bars.APIs.Layout.GetUseGroupSettings(id) and 1 or nil)
+            UI.Settings.SetCheckboxEnabled(useGroup, Bars.APIs.Lifecycle.IsAvailable() and merged)
             for index, option in ipairs(mergeChoice.panel.options) do
                 local value = mergeChoices[index].value
-                UI.SetButtonEnabled(option, value == "none" or value ~= id and Runtime.GetMergeOwner(value) == value)
+                UI.SetButtonEnabled(option, value == "none" or value ~= id and Bars.APIs.Layout.GetMergeOwner(value) == value)
             end
         else mergeRegion:Hide(); mergeChoice.panel:Hide(); self.sideChoice.panel:Hide() end
         if not isLayout and not isGlobal and not isUtility then visibility:Show(); inherited:Show(); reset:Show()
@@ -370,7 +370,7 @@ function BarSettings.Create(parent, host, owner)
             appearance:Refresh(layout)
             for key, slider in pairs(self.sliders) do
                 if key == "columns" then
-                    local maximum = isGlobal and Config.MAX_SLOTS or Runtime.GetMergeCount(id)
+                    local maximum = isGlobal and Config.MAX_SLOTS or Bars.APIs.Layout.GetMergeCount(id)
                     local syncing = slider.bootySynchronizing; slider.bootySynchronizing = true
                     slider:SetMinMaxValues(1, maximum); slider.bootySynchronizing = syncing
                     getglobal(slider:GetName() .. "High"):SetText(tostring(maximum))
@@ -388,9 +388,9 @@ function BarSettings.Create(parent, host, owner)
             show.label:SetText("Show " .. Name(id))
             show:SetChecked(IsShown() and 1 or nil)
         end
-        unlock:SetChecked(Runtime.IsLayoutUnlocked() and 1 or nil)
+        unlock:SetChecked(Bars.APIs.Layout.IsLayoutUnlocked() and 1 or nil)
         grid:SetChecked(store and store.editorOptions.showGrid and 1 or nil); anchors:SetChecked(store and store.editorOptions.showAnchors and 1 or nil)
-        UI.Settings.SetCheckboxEnabled(unlock, Runtime.IsLayoutUnlocked() or Runtime.IsAvailable() and Bars.Core.Engine.GetState().active == true)
+        UI.Settings.SetCheckboxEnabled(unlock, Bars.APIs.Layout.IsLayoutUnlocked() or Bars.APIs.Lifecycle.IsAvailable() and Bars.APIs.Engine.IsActive() == true)
         UI.Settings.SetCheckboxEnabled(grid, store ~= nil); UI.Settings.SetCheckboxEnabled(anchors, store ~= nil)
         UI.Settings.SetCheckboxEnabled(show, IsAvailable() and not merged); UI.Settings.SetCheckboxEnabled(useGlobal, IsAvailable())
         UI.SetButtonEnabled(reset, IsAvailable())
@@ -425,3 +425,9 @@ function BarSettings.Create(parent, host, owner)
     view.visibility, view.inherited, view.settings, view.description = visibility, inherited, settings, description
     frame:Hide(); return view
 end
+
+Bars.APIs = Bars.APIs or {}
+Bars.APIs.BarSettings = {
+    ConfigureColumnSlider = BarSettings.ConfigureColumnSlider,
+    Create = BarSettings.Create,
+}

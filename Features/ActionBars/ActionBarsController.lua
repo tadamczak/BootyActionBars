@@ -214,7 +214,7 @@ local function WorkerTick()
 end
 local function InstallWorkerScript() state.workerFrame:SetScript("OnUpdate", WorkerTick) end
 SyncWorker = function()
-    local cooldown = Bars.Modules.CooldownText
+    local cooldown = Bars.APIs.CooldownText
     state.cooldownTracking = state.active and cooldown ~= nil and cooldown.GetDemand() or false
     if not state.active or not state.rangeTracking and not state.cooldownTracking then
         state.cooldownElapsed = 0
@@ -233,7 +233,7 @@ SyncWorker = function()
     return true
 end
 local function CooldownUpdate(elapsed)
-    local cooldown = Bars.Modules.CooldownText
+    local cooldown = Bars.APIs.CooldownText
     if not cooldown or not cooldown.GetDemand() then state.cooldownElapsed = 0; return true end
     state.cooldownElapsed = (state.cooldownElapsed or 0) + (elapsed or 0)
     local interval = cooldown.GetInterval and cooldown.GetInterval() or 0.1
@@ -460,7 +460,7 @@ end
 local function PrepareDisplay(view)
     -- Apply saved visibility before page text, forced action reads and binding
     -- formatting, including reactivation of an already pooled hidden view.
-    local editor = Bars.Modules.Editor
+    local editor = Bars.APIs.Editor
     if editor then
         local layout, failure = editor.GetLayout(view.id)
         if not layout then return false, failure end
@@ -472,9 +472,9 @@ local function PrepareDisplay(view)
 end
 local function HideView(view)
     local firstFailure
-    if Bars.Modules.Editor and not (view == state.view and state.hidingMain) then
+    if Bars.APIs.Editor and not (view == state.view and state.hidingMain) then
         local id = view.id or (view == state.view and 1)
-        local ok, failure = ProtectedCall(Bars.Modules.Editor.OnBarHidden, id)
+        local ok, failure = ProtectedCall(Bars.APIs.Editor.OnBarHidden, id)
         if not ok then firstFailure = failure end
     end
     local ok, failure = ProtectedCall(view.Hide, view)
@@ -582,7 +582,7 @@ function Engine.ConfigureMainVisibility(shown)
 end
 local function CreateView(barId)
     if state.views[barId] then return state.views[barId] end
-    local ok, view = pcall(Bars.Modules.ActionBar.Create, {Click = Engine.MouseClick, Pickup = Engine.Pickup,
+    local ok, view = pcall(Bars.APIs.ActionBar.Create, {Click = Engine.MouseClick, Pickup = Engine.Pickup,
         Place = Engine.Place, DragStop=Engine.DropPendingPickup, CancelDrag=Engine.CancelPickup, OnHide = Engine.OnHide, OnShow = Engine.OnShow,
         Tooltip = Engine.Tooltip, LeaveTooltip = Engine.LeaveTooltip}, barId)
     if not ok then
@@ -903,13 +903,13 @@ function Engine.OnHide(barId)
         local ok,reason=Engine.CancelPickup();if not ok then firstFailure=reason end
     end
     local intentional = barId == 1 and state.hidingMain
-    local binding = Bars.Modules.BindingEditor
+    local binding = Bars.APIs.BindingEditor
     if binding and binding.IsEditing() then
         local ok, failure = ProtectedCall(binding.Cancel)
         if not ok then firstFailure = failure end
     end
-    if Bars.Modules.Editor and not intentional then
-        local ok, failure = ProtectedCall(Bars.Modules.Editor.OnBarHidden, barId)
+    if Bars.APIs.Editor and not intentional then
+        local ok, failure = ProtectedCall(Bars.APIs.Editor.OnBarHidden, barId)
         if not ok and not firstFailure then firstFailure = failure end
     end
     if barId ~= 1 or MergeOwner(barId) ~= barId and not state.contextHiding then
@@ -932,7 +932,7 @@ function Engine.OnHide(barId)
         if state.view then ok, failure = ProtectedCall(state.view.Suspend, state.view) end
         if ok then ok, failure = SyncSubscriptions() end
         if ok then ok, failure = SyncRange() end
-        if ok and Bars.Modules.Editor then ok, failure = ProtectedCall(Bars.Modules.Editor.Sync) end
+        if ok and Bars.APIs.Editor then ok, failure = ProtectedCall(Bars.APIs.Editor.Sync) end
         return firstFailure == nil and ok, firstFailure or failure
     end
     state.active = false
@@ -975,7 +975,7 @@ function Engine.OnShow(barId)
         if not state.active and state.requested and ParentVisible() then return Engine.OnContextShow() end
         if not state.active or not RequestedBar(1) or state.mainActive then return end
         local ok, failure = SyncMain()
-        if ok and Bars.Modules.Editor then ok, failure = ProtectedCall(Bars.Modules.Editor.Sync) end
+        if ok and Bars.APIs.Editor then ok, failure = ProtectedCall(Bars.APIs.Editor.Sync) end
         if ok then ok, failure = SyncSubscriptions() end
         if ok then ok, failure = SyncRange() end
         if not ok then Engine.Disable(); Report(failure) end
@@ -985,7 +985,7 @@ function Engine.OnShow(barId)
         if not state.active and state.requested and ParentVisible() then return Engine.OnContextShow() end
         if not ValidBar(barId) or not state.active or not RequestedBar(barId) or state.customActive[barId] then return end
         local ok, failure = ActivateCustom(barId, true)
-        if ok and Bars.Modules.Editor then ok, failure = ProtectedCall(Bars.Modules.Editor.Sync) end
+        if ok and Bars.APIs.Editor then ok, failure = ProtectedCall(Bars.APIs.Editor.Sync) end
         if ok then ok, failure = SyncSubscriptions() end
         if ok then ok, failure = SyncRange() end
         if not ok then Engine.Disable(); Report(failure) end
@@ -1079,7 +1079,7 @@ function Engine.Disable()
     Unsubscribe()
     local ok, activityFailure = ProtectedCall(ActivityChanged)
     if not ok and not firstFailure then firstFailure = activityFailure end
-    local binding = Bars.Modules.BindingEditor
+    local binding = Bars.APIs.BindingEditor
     if binding and binding.IsEditing() then
         local ended, failure = ProtectedCall(binding.Cancel)
         if not ended and not firstFailure then firstFailure = failure end
@@ -1099,9 +1099,9 @@ function Engine.Disable()
 end
 local function InputView(barId, index)
     if state.mappingUpdating or state.enabling then return nil end
-    local binding = Bars.Modules.BindingEditor
+    local binding = Bars.APIs.BindingEditor
     if binding and binding.IsEditing() then return nil end
-    local editor = Bars.Modules.Editor
+    local editor = Bars.APIs.Editor
     if editor and editor.IsEditing() then return nil end
     if not ValidBar(barId) or not Valid(index) or not IsActive(barId) then return nil end
     local view = state.views[barId]
@@ -1152,7 +1152,7 @@ function Engine.Pickup(index, barId)
     if ok and PendingPickup() then
         state.virtualPreview=true
         local slot,texture=state.service.GetPendingPickup()
-        ok,reason=ProtectedCall(Bars.Modules.ActionBar.SetDragPreview,texture or view.buttons[index].rendered.texture,Engine.CancelPickup)
+        ok,reason=ProtectedCall(Bars.APIs.ActionBar.SetDragPreview,texture or view.buttons[index].rendered.texture,Engine.CancelPickup)
         if ok then ok,reason=SyncCursorGrid() end
     end
     if not ok then Engine.CancelPickup();Report(reason) end
@@ -1165,8 +1165,8 @@ function Engine.CancelPickup()
     if state.service and state.service.CancelPickup then
         local ok,reason=ProtectedCall(state.service.CancelPickup);if not ok then failure=reason end
     end
-    if Bars.Modules.ActionBar.SetDragPreview then
-        local ok,reason=ProtectedCall(Bars.Modules.ActionBar.SetDragPreview,nil);if not ok then failure=failure or reason end
+    if Bars.APIs.ActionBar.SetDragPreview then
+        local ok,reason=ProtectedCall(Bars.APIs.ActionBar.SetDragPreview,nil);if not ok then failure=failure or reason end
     end
     local ok,reason=SyncCursorGrid();return not failure and ok,failure or reason
 end
@@ -1287,4 +1287,90 @@ Engine.OnShow = VisibilityBoundary(Engine.OnShow)
 Engine.OnContextHide = VisibilityBoundary(Engine.OnContextHide)
 Engine.OnContextShow = VisibilityBoundary(Engine.OnContextShow)
 Engine.SetMainVisible = VisibilityBoundary(Engine.SetMainVisible)
-if Bars.Modules.CooldownText then Bars.Modules.CooldownText.SetDemandObserver(Engine.CooldownChanged) end
+if Bars.APIs.CooldownText then Bars.APIs.CooldownText.SetDemandObserver(Engine.CooldownChanged) end
+
+function Engine.GetLayoutSurface(id, mergedOwner)
+    if mergedOwner then id = state.mergeOwners[id] or id end
+    local view = state.views[id]
+    return view and view.GetLayoutSurface and view:GetLayoutSurface()
+end
+function Engine.GetBindingTarget(id, index)
+    local view = state.views[id]; return view and view.GetBindingTarget and view:GetBindingTarget(index)
+end
+function Engine.FindBindingTarget()
+    for _, view in pairs(state.views) do local target = view.FindBindingTarget and view:FindBindingTarget(); if target then return target end end
+end
+local function VisitPresentation(operation, first)
+    local failure
+    for _, view in pairs(state.views) do
+        local callback = view[operation]
+        if callback then
+            local ok, reason = ProtectedCall(callback, view, first)
+            if not ok then failure = failure or reason end
+        end
+    end
+    return failure == nil, failure
+end
+function Engine.IsActive() return state.active == true end
+function Engine.IsRequested() return state.requested == true end
+
+function Engine.SetViewsEditing(value) return VisitPresentation("SetEditing", value) end
+function Engine.CancelViewInputs() return VisitPresentation("CancelInput") end
+function Engine.RefreshViewBindings(saved) return VisitPresentation("RefreshBindingDraft", saved) end
+
+local profiling = Bars.APIs.ActionBarsProfiling.Create({owner = Engine,
+    getStatus = function()
+        return state.active, state.requested, state.subscribed, state.customRevision, state.customConfiguredCount, state.customActiveCount
+    end,
+    hasView = function(id) return state.views[id] ~= nil or id == 1 and state.view ~= nil end,
+    getModel = function(id, index)
+        local view = state.views[id] or id == 1 and state.view
+        local button = view and view.buttons[index]
+        return button and button.cooldown
+    end,
+})
+function Engine.GetProfilingTargets(version, stopped) return profiling.GetTargets(version, stopped) end
+
+Bars.APIs.Engine = {
+    ConfigureGroupVisibility = Engine.ConfigureGroupVisibility,
+    GetMergeOwner = Engine.GetMergeOwner,
+    GetMergeCount = Engine.GetMergeCount,
+    GetMergeMembers = Engine.GetMergeMembers,
+    ConfigureMerges = Engine.ConfigureMerges,
+    CooldownChanged = Engine.CooldownChanged,
+    ConfigureMainFollowing = Engine.ConfigureMainFollowing,
+    SetActivityObserver = Engine.SetActivityObserver,
+    ConfigureCustomBars = Engine.ConfigureCustomBars,
+    ConfigureBehaviors = Engine.ConfigureBehaviors,
+    ConfigureMainVisibility = Engine.ConfigureMainVisibility,
+    MacroEvent = Engine.MacroEvent,
+    HandleEvent = Engine.HandleEvent,
+    OnHide = Engine.OnHide,
+    OnContextHide = Engine.OnContextHide,
+    OnContextShow = Engine.OnContextShow,
+    OnShow = Engine.OnShow,
+    Enable = Engine.Enable,
+    SetMainVisible = Engine.SetMainVisible,
+    Disable = Engine.Disable,
+    Tooltip = Engine.Tooltip,
+    LeaveTooltip = Engine.LeaveTooltip,
+    UseButton = Engine.UseButton,
+    UseCustomButton = Engine.UseCustomButton,
+    MouseClick = Engine.MouseClick,
+    Pickup = Engine.Pickup,
+    CancelPickup = Engine.CancelPickup,
+    DropPendingPickup = Engine.DropPendingPickup,
+    Place = Engine.Place,
+    MarkLayoutChanged = Engine.MarkLayoutChanged,
+    GetLiveVisibility = Engine.GetLiveVisibility,
+    SetVisibilityObserver = Engine.SetVisibilityObserver,
+    GetLayoutSurface = Engine.GetLayoutSurface,
+    GetBindingTarget = Engine.GetBindingTarget,
+    FindBindingTarget = Engine.FindBindingTarget,
+    IsActive = Engine.IsActive,
+    IsRequested = Engine.IsRequested,
+    SetViewsEditing = Engine.SetViewsEditing,
+    CancelViewInputs = Engine.CancelViewInputs,
+    RefreshViewBindings = Engine.RefreshViewBindings,
+    GetProfilingTargets = Engine.GetProfilingTargets,
+}

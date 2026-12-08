@@ -290,5 +290,6 @@ function BindingService.Create(api)
     function service.GetPreview() return Preview(false) end
     function service.GetConflictPreview() return Preview(true) end
     function service.GetState() return state end
+    function service.GetStatus() return {revision = state.revision, changedCount = state.changedCount, conflictCount = state.conflictCount} end
     return service
 end

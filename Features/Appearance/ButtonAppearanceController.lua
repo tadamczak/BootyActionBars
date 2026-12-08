@@ -3,6 +3,7 @@ local UI = Bars.UI.ComponentsAPI
 local Appearance = {}
 Bars.Modules.ButtonAppearance = Appearance
 local NativeLayout = Bars.Services.NativeDecorationLayout
+local buttonTargets = setmetatable({}, {__mode = "k"})
 local fields = {"hoverMode", "hoverSize", "hoverBackgroundShadow", "hoverBorderShadow", "hoverBorder", "hoverBorderSize", "hoverRadius",
     "barBorderTexture", "barBackgroundTexture", "buttonBackgroundTexture", "showButtonBorder", "borderSize", "borderRadius", "buttonRadius", "buttonBackground", "nativeTexture", "nativeBackground", "nativeBorder", "nativeSlotArtwork",
     "nativeTextureScalePct", "nativeBorderScalePct", "nativeButtonScalePct", "gryphons", "gryphonScalePct", "gryphonLeftX", "gryphonLeftY", "gryphonRightX", "gryphonRightY", "columns", "spacing", "iconZoomPct", "clickNative", "clickHighlight", "clickBorder", "clickBorderSize", "clickHighlightSize", "clickHighlightRadius", "clickOutlineSize", "clickOutlineRadius"}
@@ -24,11 +25,11 @@ for _, prefix in ipairs({"hoverBackground", "hoverShadow", "hoverOutline"}) do
 end
 local sides = {"left", "right", "top", "bottom"}
 for _, key in ipairs(NativeLayout.OrnamentKeys) do table.insert(fields,key) end
-local function Style(view, drawing)
-    local style = view.buttonAppearance
+local function Style(target, drawing)
+    local style = target.buttonAppearance
     if not style then
         style = {borderColor = {}, hoverColor = {}, hoverOutlineColor = {}, borderRevision = 0, hoverRevision = 0}
-        view.buttonAppearance = style
+        target.buttonAppearance = style
     end
     local borderChanged, hoverChanged = false, false
     for _, key in ipairs(fields) do
@@ -65,7 +66,7 @@ local function Style(view, drawing)
     return style
 end
 local function Border(button, repair)
-    local style = button.bar.buttonAppearance
+    local style = buttonTargets[button].buttonAppearance
     local hover = button.appearanceHovered and style.hoverBorder
     local visible = style.showButtonBorder or hover
     local size = hover and style.hoverBorderSize or style.borderSize
@@ -91,7 +92,7 @@ local function Border(button, repair)
     button.appearanceBorderReady = true
 end
 local function Feedback(button, repair)
-    local style, feedback = button.bar.buttonAppearance, button.hoverFeedback
+    local style, feedback = buttonTargets[button].buttonAppearance, button.hoverFeedback
     local shown = button.appearanceHovered and style.hoverBorderShadow
     local backgroundShown = button.appearanceHovered and style.hoverBackgroundShadow
     if not repair and button.appearanceHoverReady and button.appearanceHoverRevision == style.hoverRevision
@@ -133,7 +134,7 @@ local function Feedback(button, repair)
     button.appearanceHoverReady = true
 end
 function Appearance.ApplyColor(button, data, repair)
-    local style = button.bar.buttonAppearance
+    local style = buttonTargets[button].buttonAppearance
     local state = data.usable and (data.inRange == 0 and 2 or 1) or data.noMana and 3 or 4
     local red, green, blue, alpha
     if state == 1 then red, green, blue, alpha = style.rangeInR, style.rangeInG, style.rangeInB, style.rangeInA
@@ -168,7 +169,7 @@ function Appearance.Hover(button, enabled)
     if not ok then error(reason) elseif not painted then error(failure) end
 end
 local function Shape(button,primary,path,visible,inset,radius,layer,blend,r,g,b,a)
-    local style=button.bar.buttonAppearance
+    local style=buttonTargets[button].buttonAppearance
     local options=primary.babShapeSpec or {};primary.babShapeSpec=options
     options.owner,options.path,options.visible=button,path,visible
     options.width,options.height=style.buttonSize-2*inset,style.buttonSize-2*inset
@@ -177,7 +178,7 @@ local function Shape(button,primary,path,visible,inset,radius,layer,blend,r,g,b,
     UI.SetRoundedTexture(primary,options)
 end
 function Appearance.SetIcon(button,path)
-    local style=button.bar.buttonAppearance
+    local style=buttonTargets[button].buttonAppearance
     local crop=(1-100/style.iconZoomPct)/2
     local options=button.icon.babShapeSpec or {};button.icon.babShapeSpec=options
     options.left,options.right,options.top,options.bottom=crop,1-crop,crop,1-crop
@@ -185,7 +186,7 @@ function Appearance.SetIcon(button,path)
 end
 function Appearance.SetPressed(button,visible)
     visible=visible~=nil and visible~=false and visible~=0
-    local style=button.bar.buttonAppearance
+    local style=buttonTargets[button].buttonAppearance
     button.appearancePressed=visible==true
     Shape(button,button.pressFeedback,UI.NativeActionButtonTextures.pressed,visible and (style.clickNative or button.bindingSelected),0,style.buttonRadius,"OVERLAY")
     local highlight=button.clickFeedback
@@ -207,8 +208,8 @@ end
 function Appearance.SetChecked(button,checked)
     checked=checked~=nil and checked~=false and checked~=0
     button:SetChecked(checked and 1 or 0)
-    if button.bar.buttonAppearance.buttonRadius>0 or button.checkedTexture.bootyRoundedTexture then
-        Shape(button,button.checkedTexture,UI.NativeActionButtonTextures.checked,checked,0,button.bar.buttonAppearance.buttonRadius,"OVERLAY","ADD")
+    if buttonTargets[button].buttonAppearance.buttonRadius>0 or button.checkedTexture.bootyRoundedTexture then
+        Shape(button,button.checkedTexture,UI.NativeActionButtonTextures.checked,checked,0,buttonTargets[button].buttonAppearance.buttonRadius,"OVERLAY","ADD")
     end
 end
 function Appearance.Empty(button,visible)
@@ -218,13 +219,14 @@ function Appearance.Empty(button,visible)
     -- Verified37px native socket, excluding the transparent64px texture margin.
     local options=texture.babShapeSpec or {};texture.babShapeSpec=options
     options.left,options.right,options.top,options.bottom=13/64,50/64,13/64,50/64
-    Shape(button,texture,"Interface\\Buttons\\UI-Quickslot",visible,0,button.bar.buttonAppearance.buttonRadius,"BACKGROUND")
+    Shape(button,texture,"Interface\\Buttons\\UI-Quickslot",visible,0,buttonTargets[button].buttonAppearance.buttonRadius,"BACKGROUND")
 end
-function Appearance.InitializeButton(button)
+function Appearance.InitializeButton(button, target)
+    buttonTargets[button] = target
     local holder=UI.CreateContainer(nil,button)
     holder:SetAllPoints(button);holder:SetFrameLevel(button:GetFrameLevel()+8);holder:EnableMouse(false)
     button.cooldownTextHolder=holder
-    if not button.bar.buttonAppearance then Style(button.bar) end
+    if not buttonTargets[button].buttonAppearance then Style(buttonTargets[button]) end
     UI.ApplyNativeActionButtonSurface(button)
     button.checkedTexture = UI.CreateNativeActionButtonFeedback(button, "checked")
     button.hoverFeedback = UI.CreateNativeActionButtonFeedback(button, "hover", button.icon)
@@ -242,11 +244,11 @@ local function ShowArt(texture, shown, repair)
         texture.appearanceShown, texture.appearanceReady = shown, true
     end
 end
-local function Foreground(view, scene, repair)
-    local art = view.buttonDecorations
+local function Foreground(target, scene, repair)
+    local art = target.buttonDecorations
     local shown = NativeLayout.HasOrnaments(scene) or scene.nativeBorder
     if shown and not art.foreground then
-        art.foreground = UI.CreateContainer(nil, view.frame)
+        art.foreground = UI.CreateContainer(nil, target.frame)
         art.foreground.appearanceInitialLevel = art.foreground:GetFrameLevel()
         art.foreground.appearanceInitialStrata = art.foreground:GetFrameStrata()
     end
@@ -256,11 +258,11 @@ local function Foreground(view, scene, repair)
         host.appearanceReady = false
         if not host.appearanceMouseConfigured then host:EnableMouse(false); host.appearanceMouseConfigured = true end
         host:SetFrameStrata(scene.strata); host:SetFrameLevel(scene.level)
-        host:SetAllPoints(view.frame)
+        host:SetAllPoints(target.frame)
     elseif repair then
         host:SetFrameStrata(host.appearanceCommittedStrata or host.appearanceInitialStrata)
         host:SetFrameLevel(host.appearanceCommittedLevel or host.appearanceInitialLevel)
-        if host.appearanceCommittedLevel then host:SetAllPoints(view.frame) else host:ClearAllPoints() end
+        if host.appearanceCommittedLevel then host:SetAllPoints(target.frame) else host:ClearAllPoints() end
     end
 end
 local paintKeys = {"path", "x", "y", "width", "height", "left", "right", "top", "bottom", "anchor", "rotated"}
@@ -279,22 +281,22 @@ local function Geometry(texture, frame, paint)
     texture:ClearAllPoints(); texture:SetPoint(paint.anchor, frame, "TOPLEFT", paint.x, paint.y)
     texture:SetWidth(paint.width); texture:SetHeight(paint.height)
 end
-local function Piece(view, scene, kind, index, repair, cleanup)
-    local art, shown, texture = view.buttonDecorations
+local function Piece(target, scene, kind, index, repair, cleanup)
+    local art, shown, texture = target.buttonDecorations
     local x, y, width, height, left, right, top, bottom, rotated
     local path = NativeLayout.Texture
-    local parent, side = view.frame
+    local parent, side = target.frame
     if kind == "tile" then
         shown = scene.slotArtwork and index <= scene.count
         texture = art.panels[index]
-        parent = (view.layoutButtons or view.buttons)[index]
+        parent = (target:GetLayoutButtons())[index]
         if shown then
             -- A socket is pooled with its button, never with a temporary grid index.
             -- Releasing a former grid must not hide a socket acquired by its new owner.
-            if texture and texture~=parent.nativeSlotTexture and texture.nativeSlotOwner==view then ShowArt(texture,false,true);texture.nativeSlotOwner=nil end
+            if texture and texture~=parent.nativeSlotTexture and texture.nativeSlotOwner==target then ShowArt(texture,false,true);texture.nativeSlotOwner=nil end
             texture=parent.nativeSlotTexture;art.panels[index]=texture
-        elseif texture and (texture.nativeSlotOwner~=view or scene.slotArtwork and index>scene.count
-            and texture.nativeSlotButton and (view.layoutButtons or view.buttons)[texture.nativeSlotButton.layoutIndex]==texture.nativeSlotButton) then return end
+        elseif texture and (texture.nativeSlotOwner~=target or scene.slotArtwork and index>scene.count
+            and texture.nativeSlotButton and (target:GetLayoutButtons())[texture.nativeSlotButton.layoutIndex]==texture.nativeSlotButton) then return end
         x, y, width, height, left, right, top, bottom, path = NativeLayout.Tile(scene, index)
         path = path or NativeLayout.Texture
     elseif kind == "edge" then
@@ -321,7 +323,7 @@ local function Piece(view, scene, kind, index, repair, cleanup)
         else art[side] = texture end
     end
     if not texture then return end
-    if kind=="tile" then texture.nativeSlotOwner=shown and view or nil;if shown then texture.nativeSlotButton=parent end end
+    if kind=="tile" then texture.nativeSlotOwner=shown and target or nil;if shown then texture.nativeSlotButton=parent end end
     local paint
     if shown then
         paint = texture.appearancePaint
@@ -341,11 +343,11 @@ local function Piece(view, scene, kind, index, repair, cleanup)
     end
     if cleanup then
         local ok, reason = true
-        if paint then ok, reason = pcall(Geometry, texture, view.frame, paint) end
+        if paint then ok, reason = pcall(Geometry, texture, target.frame, paint) end
         local visible, visibilityReason = pcall(ShowArt, texture, shown, repair)
         if not ok then error(reason) elseif not visible then error(visibilityReason) end
     else
-        if paint then Geometry(texture, view.frame, paint) end
+        if paint then Geometry(texture, target.frame, paint) end
         ShowArt(texture, shown, repair)
     end
     if paint and paint ~= texture.appearancePaint then CopyPaint(paint, texture.appearancePaint) end
@@ -355,8 +357,8 @@ local function CommitPiece(texture)
         CopyPaint(texture.appearancePaint, texture.appearanceCommittedPaint); texture.appearanceHasPaint = true
     end
 end
-local function CommitPaint(view, scene)
-    local art = view.buttonDecorations
+local function CommitPaint(target, scene)
+    local art = target.buttonDecorations
     for _, texture in ipairs(art.backings) do CommitPiece(texture) end
     for _, texture in ipairs(art.panels) do CommitPiece(texture) end
     for _, texture in ipairs(art.edges) do CommitPiece(texture) end
@@ -365,57 +367,57 @@ local function CommitPaint(view, scene)
         art.foreground.appearanceCommittedLevel, art.foreground.appearanceCommittedStrata = scene.level, scene.strata
     end
 end
-local function DrawScene(view, scene, repair, cleanup)
+local function DrawScene(target, scene, repair, cleanup)
     -- Cleanup attempts every pooled region even when an individual native
     -- setter fails, retaining the original error for the caller's transaction.
     local failure
-    local ok, reason = pcall(Foreground, view, scene, repair)
+    local ok, reason = pcall(Foreground, target, scene, repair)
     if not ok then if not cleanup then error(reason) end; failure = reason end
-    if view.buttonDecorations.foreground then
-        ok, reason = pcall(ShowArt, view.buttonDecorations.foreground, NativeLayout.HasOrnaments(scene) or scene.nativeBorder, repair)
+    if target.buttonDecorations.foreground then
+        ok, reason = pcall(ShowArt, target.buttonDecorations.foreground, NativeLayout.HasOrnaments(scene) or scene.nativeBorder, repair)
         if not ok then if not cleanup then error(reason) end; failure = failure or reason end
     end
-    local art = view.buttonDecorations
+    local art = target.buttonDecorations
     for index = 1, math.max(scene.backingCount, table.getn(art.backings)) do
-        ok, reason = pcall(Piece, view, scene, "backing", index, repair, cleanup)
+        ok, reason = pcall(Piece, target, scene, "backing", index, repair, cleanup)
         if not ok then if not cleanup then error(reason) end; failure = failure or reason end
     end
     for index = 1, math.max(scene.count, table.getn(art.panels)) do
-        ok, reason = pcall(Piece, view, scene, "tile", index, repair, cleanup)
+        ok, reason = pcall(Piece, target, scene, "tile", index, repair, cleanup)
         if not ok then if not cleanup then error(reason) end; failure = failure or reason end
     end
     for index = 1, math.max(NativeLayout.EdgeCount(scene),table.getn(art.edges)) do
-        ok, reason = pcall(Piece, view, scene, "edge", index, repair, cleanup)
+        ok, reason = pcall(Piece, target, scene, "edge", index, repair, cleanup)
         if not ok then if not cleanup then error(reason) end; failure = failure or reason end
     end
     for index = 1, 4 do
-        ok, reason = pcall(Piece, view, scene, "gryphon", index, repair, cleanup)
+        ok, reason = pcall(Piece, target, scene, "gryphon", index, repair, cleanup)
         if not ok then if not cleanup then error(reason) end; failure = failure or reason end
     end
     return failure == nil, failure
 end
-local function Decorations(view, style, repair)
-    local art = view.buttonDecorations
-    local mergedChild = view.mergeHost ~= nil and view.mergeHost ~= view
+local function Decorations(target, style, repair)
+    local art = target.buttonDecorations
+    local mergedChild = target:IsMergedChild()
     if not art and (mergedChild or not style.nativeBackground and not style.nativeBorder and not style.nativeSlotArtwork and not NativeLayout.HasOrnaments(style)) then return end
-    local buttons = view.layoutButtons or view.buttons
+    local buttons = target:GetLayoutButtons()
     if not art then
         art = {panels = {}, edges = {}, backings = {}, current = {}, committed = {}, off = {}}
-        view.buttonDecorations = art
+        target.buttonDecorations = art
         NativeLayout.Resolve({nativeTexture = false, nativeBackground = false, nativeBorder = false, nativeSlotArtwork = false, gryphons = "none"}, table.getn(buttons), art.off)
     end
     local scene
     if mergedChild then scene = NativeLayout.Copy(art.off, art.current)
     else scene = NativeLayout.Resolve(style, table.getn(buttons), art.current) end
-    local group=view.decorationGroup
-    if not mergedChild and group and group.primary~=view then
+    local group=target.decorationGroup
+    if not mergedChild and group and group.primaryID~=target.id then
         scene.nativeBackground,scene.nativeBorder,scene.gryphons,scene.backingCount=false,false,"none",0
         scene.topOrnament,scene.bottomOrnament="none","none"
     elseif not mergedChild and group then
         NativeLayout.ExtendGroup(scene,group,style.nativeTextureScalePct,scene.nativeBackground)
     end
     if NativeLayout.HasOrnaments(scene) or scene.nativeBorder then
-        scene.strata, scene.level = "MEDIUM", math.max(view.frame:GetFrameLevel(),group and group.level or 0)
+        scene.strata, scene.level = "MEDIUM", math.max(target.frame:GetFrameLevel(),group and group.level or 0)
         for _, button in ipairs(buttons) do
             scene.level = math.max(scene.level, button:GetFrameLevel(), button.cooldown:GetFrameLevel(),
                 button.cooldownTextHolder and button.cooldownTextHolder:GetFrameLevel() or 0)
@@ -428,24 +430,24 @@ local function Decorations(view, style, repair)
     local savedThis, savedEvent, a1, a2, a3, a4, a5, a6, a7, a8, a9 = this, event, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9
     local previous = art.hasCommitted and art.committed or art.off
     art.ready = false
-    local ok, reason = pcall(DrawScene, view, scene, repair, false)
+    local ok, reason = pcall(DrawScene, target, scene, repair, false)
     if not ok then
-        local restored, restoreReason = DrawScene(view, previous, true, true)
+        local restored, restoreReason = DrawScene(target, previous, true, true)
         art.ready = restored and art.hasCommitted == true
         this, event, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9 = savedThis, savedEvent, a1, a2, a3, a4, a5, a6, a7, a8, a9
         if not restored then reason = tostring(reason) .. "; decoration restoration failed: " .. tostring(restoreReason) end
         error(reason)
     end
     this, event, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9 = savedThis, savedEvent, a1, a2, a3, a4, a5, a6, a7, a8, a9
-    CommitPaint(view, scene); NativeLayout.Copy(scene, art.committed); art.ready, art.hasCommitted = true, true
+    CommitPaint(target, scene); NativeLayout.Copy(scene, art.committed); art.ready, art.hasCommitted = true, true
 end
-function Appearance.SetDecorationGroup(view, group)
-    if not view.buttonAppearance then view.decorationGroup=group;return true end
-    local previous=view.decorationGroup;view.decorationGroup=group
-    local ok,reason=pcall(Decorations,view,view.buttonAppearance,false)
+function Appearance.SetDecorationGroup(target, group)
+    if not target.buttonAppearance then target.decorationGroup=group;return true end
+    local previous=target.decorationGroup;target.decorationGroup=group
+    local ok,reason=pcall(Decorations,target,target.buttonAppearance,false)
     if not ok then
-        view.decorationGroup=previous
-        local restored,failure=pcall(Decorations,view,view.buttonAppearance,true)
+        target.decorationGroup=previous
+        local restored,failure=pcall(Decorations,target,target.buttonAppearance,true)
         return false,tostring(reason)..(not restored and " Restoration: "..tostring(failure) or "")
     end
     return true
@@ -482,11 +484,12 @@ function Appearance.ApplyFont(label, choice, size, role)
         label.babNativeVisuals = true
     end
 end
-local function ApplyView(view, drawing, repair)
-    local style = Style(view, drawing)
-    Appearance.ApplyFont(view.title, drawing.titleFont)
-    view.title:SetTextColor(style.titleTextR,style.titleTextG,style.titleTextB,style.titleTextA)
-    for _, button in ipairs(view.buttons) do
+local function ApplyView(target, drawing, repair)
+    local style = Style(target, drawing)
+    target.title = target:GetTitle()
+    Appearance.ApplyFont(target.title, drawing.titleFont)
+    target.title:SetTextColor(style.titleTextR,style.titleTextG,style.titleTextB,style.titleTextA)
+    for _, button in ipairs(target.buttons) do
         Appearance.ApplyFont(button.hotkey, drawing.hotkeyFont, drawing.hotkeyFontSize or drawing.labelFontSize, "hotkey")
         Appearance.ApplyFont(button.count, drawing.countFont, drawing.countFontSize or drawing.labelFontSize, "count")
         Appearance.ApplyFont(button.nameLabel, drawing.macroFont, drawing.macroFontSize or drawing.labelFontSize, "macro")
@@ -510,13 +513,41 @@ local function ApplyView(view, drawing, repair)
         Border(button, repair); Feedback(button, repair)
         if button.appearanceHasState then Appearance.ApplyColor(button, button.rendered, repair) end
     end
-    Decorations(view, style, repair)
+    Decorations(target, style, repair)
     return true
 end
-function Appearance.ApplyView(view, drawing, repair)
+function Appearance.ApplyView(target, drawing, repair)
     local savedThis, savedEvent, a1, a2, a3, a4, a5, a6, a7, a8, a9 = this, event, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9
-    local ok, reason = pcall(ApplyView, view, drawing, repair)
+    local ok, reason = pcall(ApplyView, target, drawing, repair)
     this, event, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9 = savedThis, savedEvent, a1, a2, a3, a4, a5, a6, a7, a8, a9
     if not ok then error(reason) end
     return true
 end
+
+-- Owners supply declared UI resources and topology queries. The style cache,
+-- decoration pool and group descriptor belong to this rendering target, not
+-- the action/pet view or the layout controller.
+function Appearance.CreateTarget(options)
+    local target = {id = options.id, frame = options.frame, buttons = options.buttons}
+    function target:GetLayoutButtons() return options.getLayoutButtons() end
+    function target:IsMergedChild() return options.isMergedChild and options.isMergedChild() or false end
+    function target:GetTitle() return options.getTitle() end
+    function target:GetVisibleCount() return options.getVisibleCount() end
+    function target:Apply(drawing, repair) return Appearance.ApplyView(self, drawing, repair) end
+    function target:SetGroup(value) return Appearance.SetDecorationGroup(self, value) end
+    function target:GetGroup() return self.decorationGroup end
+    return target
+end
+
+Bars.APIs = Bars.APIs or {}
+Bars.APIs.ButtonAppearance = {
+    CreateTarget = Appearance.CreateTarget,
+    ApplyColor = Appearance.ApplyColor,
+    Hover = Appearance.Hover,
+    SetIcon = Appearance.SetIcon,
+    SetPressed = Appearance.SetPressed,
+    SetChecked = Appearance.SetChecked,
+    Empty = Appearance.Empty,
+    InitializeButton = Appearance.InitializeButton,
+    ApplyFont = Appearance.ApplyFont,
+}

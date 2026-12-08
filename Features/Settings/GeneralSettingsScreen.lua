@@ -27,7 +27,7 @@ function General.Create(parent, host, ownerView)
             local store = Bars.Database.Ensure()
             return store and store.trialBarEnabled == true or false
         end,
-        set = function(_, value) Complete(Bars.Core.Runtime.SetTrialEnabled(value)) end,
+        set = function(_, value) Complete(Bars.APIs.ActionCommands.SetTrialEnabled(value)) end,
     })
     local nativeOwner = UI.CreateContainer(nil, visibilityBody)
     local native = UI.Settings.CreateCheckbox(nativeOwner, 0, -2, "Show Native Bar", "nativeMainBarEnabled", nil, {
@@ -36,7 +36,7 @@ function General.Create(parent, host, ownerView)
             local store = Bars.Database.Ensure()
             return not (store and store.nativeMainBarEnabled == true)
         end,
-        set = function(_, value) Complete(Bars.Core.Runtime.SetNativeEnabled(not value)) end,
+        set = function(_, value) Complete(Bars.APIs.NativeVisibility.SetNativeEnabled(not value)) end,
     })
     UI.AttachTooltip(native, "Show Native Bar", "Show or hide the native action bar, panels and gryphons independently of BootyActionBars. Both master switches may be off. Assigned keys keep working.")
     local profileHeading = UI.Settings.CreateSectionAccordion(page, "Layout profiles", 0, 0, 3, "list")
@@ -64,7 +64,7 @@ function General.Create(parent, host, ownerView)
     local profileName = UI.CreateFramedEditBox(profileBody, "BootyActionBarsLayoutProfileName", 240)
     profileName:SetMaxLetters(64); profileName:SetAutoFocus(false)
     profileName:SetScript("OnEditFocusGained", function()
-        local editor = Bars.Modules.BindingEditor
+        local editor = Bars.APIs.BindingEditor
         if editor and editor.IsEditing() then Complete(editor.Cancel()) end
     end)
     profileName:SetScript("OnEscapePressed", function() this:ClearFocus() end)
@@ -100,24 +100,24 @@ function General.Create(parent, host, ownerView)
         if not store then Complete(false, reason or "Action bar settings are unavailable."); return end
         if store.layoutProfiles and store.layoutProfiles[name] then
             Confirm("Replace layout", "Replace layout " .. name .. " with the current bars?", "Save",
-                function() return Complete(Bars.Core.Runtime.SaveLayoutProfile(name, true)) end)
-        else Complete(Bars.Core.Runtime.SaveLayoutProfile(name, false)) end
+                function() return Complete(Bars.APIs.Profiles.SaveLayoutProfile(name, true)) end)
+        else Complete(Bars.APIs.Profiles.SaveLayoutProfile(name, false)) end
     end)
     profileLoad:SetScript("OnClick", function()
         local name = ownerView.selectedProfile
         if name then
             Confirm("Load layout", "Replace the current layout with " .. name .. "? Unsaved layout changes can be recovered with Undo load.", "Load",
-                function() return Complete(Bars.Core.Runtime.LoadLayoutProfile(name)) end)
+                function() return Complete(Bars.APIs.Profiles.LoadLayoutProfile(name)) end)
         end
     end)
     profileDelete:SetScript("OnClick", function()
         local name = ownerView.selectedProfile
         if name then
             Confirm("Delete layout", "Delete layout profile " .. name .. "? The current bars remain.", "Delete",
-                function() return Complete(Bars.Core.Runtime.DeleteLayoutProfile(name)) end)
+                function() return Complete(Bars.APIs.Profiles.DeleteLayoutProfile(name)) end)
         end
     end)
-    profileUndo:SetScript("OnClick", function() Complete(Bars.Core.Runtime.UndoLayoutProfile()) end)
+    profileUndo:SetScript("OnClick", function() Complete(Bars.APIs.Profiles.UndoLayoutProfile()) end)
     ownerView.showBarsCheckbox, ownerView.showNativeCheckbox = trial, native
     ownerView.trialCheckbox, ownerView.nativeCheckbox = trial, native
     ownerView.profileChoice, ownerView.profileNameField = profileChoice, profileName
@@ -137,8 +137,8 @@ function General.Create(parent, host, ownerView)
         profileHeading:SetExpanded(view.profileExpanded); profileHeading.label:SetText((view.profileExpanded and "-  " or "+  ") .. "Layout profiles")
         Complete(true)
     end)
-    Bars.Modules.AppearanceSettings.StyleAccordion(visibilityHeading)
-    Bars.Modules.AppearanceSettings.StyleAccordion(profileHeading)
+    Bars.APIs.AppearanceSettings.StyleAccordion(visibilityHeading)
+    Bars.APIs.AppearanceSettings.StyleAccordion(profileHeading)
     view.visibilityAccordion, view.profileAccordion = visibilityHeading, profileHeading
     local function Position(control, top, width, height)
         control:ClearAllPoints(); control:SetPoint("TOPLEFT", page, "TOPLEFT", 16, -top)
@@ -200,8 +200,7 @@ function General.Create(parent, host, ownerView)
     function view:Refresh()
         if not frame:IsVisible() then return end
         local store, failure = Bars.Database.Ensure()
-        local runtime = Bars.Core.Runtime
-        local available = runtime.IsAvailable() and store ~= nil
+        local available = Bars.APIs.Lifecycle.IsAvailable() and store ~= nil
         trial:SetChecked(store and store.trialBarEnabled and 1 or nil)
         native:SetChecked(not (store and store.nativeMainBarEnabled) and 1 or nil)
         UI.Settings.SetCheckboxEnabled(trial, available)
@@ -215,7 +214,7 @@ function General.Create(parent, host, ownerView)
         end
         local names = ownerView.profileNames
         local profileFailure
-        local revision = runtime.GetState().profileRevision or 0
+        local revision = Bars.APIs.Profiles.GetRevision()
         if store and (view.profileRevision ~= revision or view.profileSource ~= store.layoutProfiles) then
             names, profileFailure = Bars.Services.LayoutProfiles.Names(store.layoutProfiles)
             if not names then names = {}; if profileFailure then host.Print(profileFailure) end end
@@ -238,9 +237,9 @@ function General.Create(parent, host, ownerView)
         UI.SetButtonEnabled(profileSave, available and not view.profileFailure)
         UI.SetButtonEnabled(profileLoad, available and ownerView.selectedProfile ~= nil and not view.profileFailure)
         UI.SetButtonEnabled(profileDelete, available and ownerView.selectedProfile ~= nil and not view.profileFailure)
-        UI.SetButtonEnabled(profileUndo, available and runtime.GetState().layoutUndo ~= nil)
+        UI.SetButtonEnabled(profileUndo, available and Bars.APIs.Profiles.HasUndo())
         profileStatus:SetText(failure or view.profileFailure or
-            (runtime.GetState().layoutUndo and "Undo load restores the layout from before the last load." or "Choose a profile to load, or enter a name to save the current layout."))
+            (Bars.APIs.Profiles.HasUndo() and "Undo load restores the layout from before the last load." or "Choose a profile to load, or enter a name to save the current layout."))
         self:Layout(self.width, self.height)
     end
     local function Cleanup()
@@ -250,7 +249,7 @@ function General.Create(parent, host, ownerView)
     end
     frame:SetScript("OnHide", Cleanup)
     function view:Show()
-        if not Bars.Core.Runtime.IsAvailable() then return false end
+        if not Bars.APIs.Lifecycle.IsAvailable() then return false end
         frame:Show(); self:Refresh(); return true
     end
     function view:Hide()
@@ -259,3 +258,8 @@ function General.Create(parent, host, ownerView)
     frame:Hide()
     return view
 end
+
+Bars.APIs = Bars.APIs or {}
+Bars.APIs.GeneralSettings = {
+    Create = General.Create,
+}

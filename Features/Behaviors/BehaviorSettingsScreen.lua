@@ -1,5 +1,5 @@
 local Bars = BootyActionBars
-local UI, Runtime = Bars.UI.ComponentsAPI, Bars.Core.Runtime
+local UI = Bars.UI.ComponentsAPI
 local Config = Bars.Services.BarConfig
 local BehaviorSettings = {}
 Bars.Modules.BehaviorSettings = BehaviorSettings
@@ -51,14 +51,14 @@ local function Invoke(callback)
 end
 
 function BehaviorSettings.Create(parent, context)
-    local function Available() return Runtime.IsAvailable() and (not context.IsAvailable or context.IsAvailable()) end
+    local function Available() return Bars.APIs.Lifecycle.IsAvailable() and (not context.IsAvailable or context.IsAvailable()) end
     local frame = UI.CreateContainer(nil, parent); frame.bootyTextSizeDelta = -2
     local view = {frame = frame, rows = {}, rules = {}, catalog = {}}
     local heading = UI.Settings.CreateSectionAccordion(frame, "Behaviors", 0, 0, 3, "list")
     local content = UI.CreateContainer(nil, frame)
     view.heading, view.content = heading, content
     view.expanded, view.content = false, content
-    Bars.Modules.AppearanceSettings.StyleAccordion(heading)
+    Bars.APIs.AppearanceSettings.StyleAccordion(heading)
     heading:SetExpanded(false); heading.label:SetText("+  Behaviors")
     heading:SetScript("OnClick", function()
         local ok, failure = view:Close(); if not ok then return context.Complete(false, failure) end
@@ -75,7 +75,7 @@ function BehaviorSettings.Create(parent, context)
     local function Complete(ok, failure, skipRefresh) return context.Complete(ok, failure, skipRefresh) end
     local followingRow = UI.CreateContainer(nil, content); followingRow.babBaseHeight = 32
     local following = UI.Settings.CreateCheckbox(followingRow, 0, 0, "Switch Main Bar with paging, Stealth and forms", "mainBarFollowClient", nil,
-        {ensure = function() end, get = Runtime.GetMainBarFollowClient, set = function(_, value)
+        {ensure = function() end, get = Bars.APIs.Behaviors.GetMainBarFollowClient, set = function(_, value)
             if context.GetSelection() ~= 1 or not frame:IsVisible() or not Available() then
                 return Complete(false, "Choose the independent Main Action Bar.", true)
             end
@@ -86,7 +86,7 @@ function BehaviorSettings.Create(parent, context)
             if context.GetSelection() ~= 1 or not frame:IsVisible() or not Available() then
                 return Complete(false, "The selected action bar changed.", true)
             end
-            return Complete(Runtime.SetMainBarFollowClient(value))
+            return Complete(Bars.APIs.Behaviors.SetMainBarFollowClient(value))
         end})
     followingRow.kind, followingRow.control = "check", following
     local followingHelp = UI.CreateComponentLabel(content,
@@ -94,9 +94,8 @@ function BehaviorSettings.Create(parent, context)
     followingHelp:SetJustifyH("LEFT"); followingHelp:SetJustifyV("TOP")
     view.followingRow, view.followingCheckbox, view.followingHelp = followingRow, following, followingHelp
     local function Current(session)
-        local runtimeState = Runtime.GetState()
         return view.session == session and frame:IsVisible() and context.GetSelection() == session.id
-            and Available() and (runtimeState.host and runtimeState.host.window) == session.owner
+            and Available() and Bars.APIs.Settings.GetWindow() == session.owner
     end
     local function HideChoices()
         local first
@@ -184,15 +183,14 @@ function BehaviorSettings.Create(parent, context)
         end
         local id = context.GetSelection()
         if not Ordinary(id) or not frame:IsVisible() or not Available() then return false, "Choose an independent action bar." end
-        local runtimeState = Runtime.GetState()
-        local owner = runtimeState.host and runtimeState.host.window
-        local token, tokenFailure = Runtime.CaptureBarBehaviors(id)
+        local owner = Bars.APIs.Settings.GetWindow()
+        local token, tokenFailure = Bars.APIs.Behaviors.CaptureBarBehaviors(id)
         if not token then return Complete(false, tokenFailure) end
-        local rules, reason = Runtime.GetBarBehaviors(id)
+        local rules, reason = Bars.APIs.Behaviors.GetBarBehaviors(id)
         if not rules then return Complete(false, reason) end
         if index and not rules[index] then return Complete(false, "The rule changed. Open it again.") end
         if not index and table.getn(rules) >= MAX_RULES then return Complete(false, "A bar can have at most 16 rules.") end
-        local catalog, catalogFailure = Runtime.GetBehaviorCatalog()
+        local catalog, catalogFailure = Bars.APIs.Behaviors.GetBehaviorCatalog()
         if not catalog then return Complete(false, catalogFailure) end
         local rule = index and rules[index]
         local options, selected = Conditions(rules, catalog, index, catalogFailure)
@@ -201,8 +199,7 @@ function BehaviorSettings.Create(parent, context)
             owner = owner, options = options, byValue = {}}
         for _, option in ipairs(options) do session.byValue[option.value] = option end
         if table.getn(session.options) > MAX_CHOICES then return Complete(false, "The form catalog exceeds the client limit.") end
-        runtimeState = Runtime.GetState()
-        if not frame:IsVisible() or context.GetSelection() ~= id or (runtimeState.host and runtimeState.host.window) ~= owner then
+        if not frame:IsVisible() or context.GetSelection() ~= id or Bars.APIs.Settings.GetWindow() ~= owner then
             return Complete(false, "The selected bar changed. Open the rule again.", true)
         end
         CreateModal(); self.session = session
@@ -220,7 +217,7 @@ function BehaviorSettings.Create(parent, context)
             if option.condition == "form" then
                 value.classToken, value.locale, value.formName = option.classToken, option.locale, option.formName
             end
-            return Complete(Runtime.SetBarBehavior(session.id, session.index, value, session.token))
+            return Complete(Bars.APIs.Behaviors.SetBarBehavior(session.id, session.index, value, session.token))
         end)
         self.modal.label:ClearAllPoints(); self.modal.label:SetPoint("TOPLEFT", self.modal, "TOPLEFT", 16, -38)
         self.modal.label:SetWidth(288); self.modal.label:SetHeight(18); self.modal:SetHeight(222)
@@ -232,8 +229,8 @@ function BehaviorSettings.Create(parent, context)
         local closed, failure = view:Close(); if not closed then return Complete(false, failure) end
         local token = view.token
         if not token then return Complete(false, "The rules changed. Refresh the selected bar.") end
-        if destination then return Complete(Runtime.MoveBarBehavior(id, index, destination, token)) end
-        return Complete(Runtime.RemoveBarBehavior(id, index, token))
+        if destination then return Complete(Bars.APIs.Behaviors.MoveBarBehavior(id, index, destination, token)) end
+        return Complete(Bars.APIs.Behaviors.RemoveBarBehavior(id, index, token))
     end
     local tableHead = UI.CreateContainer(nil, content); tableHead:SetHeight(22)
     local headers = {
@@ -267,16 +264,16 @@ function BehaviorSettings.Create(parent, context)
         frame:Show()
         if id == 1 then
             followingRow:Show(); followingHelp:Show()
-            following:SetChecked(Runtime.GetMainBarFollowClient() and 1 or nil)
+            following:SetChecked(Bars.APIs.Behaviors.GetMainBarFollowClient() and 1 or nil)
             UI.Settings.SetCheckboxEnabled(following, Available())
             help:SetText("Rules are checked from top to bottom. When none matches, Main uses the setting below.")
         else
             followingRow:Hide(); followingHelp:Hide()
             help:SetText("First matching rule wins. If none matches, this bar uses its fixed action slots.")
         end
-        local token, tokenFailure = Runtime.CaptureBarBehaviors(id)
-        local rules, failure = Runtime.GetBarBehaviors(id)
-        local catalog, catalogFailure = Runtime.GetBehaviorCatalog()
+        local token, tokenFailure = Bars.APIs.Behaviors.CaptureBarBehaviors(id)
+        local rules, failure = Bars.APIs.Behaviors.GetBarBehaviors(id)
+        local catalog, catalogFailure = Bars.APIs.Behaviors.GetBehaviorCatalog()
         self.token = token
         self.failure = failure or not catalog and catalogFailure or not token and tokenFailure or nil
         self.rules, self.catalog = rules or {}, catalog or {}
@@ -316,7 +313,7 @@ function BehaviorSettings.Create(parent, context)
             status:SetWidth(width); status:SetHeight(UI.MeasureTextHeight(status, width)); top = top + status:GetHeight() + 8
         end
         if followingRow:IsShown() then
-            top = top + Bars.Modules.AppearanceSettings.LayoutRow(followingRow, content, 0, -top, width) + 4
+            top = top + Bars.APIs.AppearanceSettings.LayoutRow(followingRow, content, 0, -top, width) + 4
             followingHelp:ClearAllPoints(); followingHelp:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -top)
             followingHelp:SetWidth(width); followingHelp:SetHeight(UI.MeasureTextHeight(followingHelp, width))
             top = top + followingHelp:GetHeight() + 8
@@ -360,3 +357,8 @@ function BehaviorSettings.Create(parent, context)
     frame:SetScript("OnHide", function() local ok, failure = view:Close(); if not ok then error(failure) end end)
     frame:Hide(); return view
 end
+
+Bars.APIs = Bars.APIs or {}
+Bars.APIs.BehaviorSettings = {
+    Create = BehaviorSettings.Create,
+}

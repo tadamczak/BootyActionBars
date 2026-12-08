@@ -329,3 +329,10 @@ function NativeSpecial.SetFailureObserver(callback)
     return true
 end
 function NativeSpecial.GetState() return state end
+
+Bars.APIs = Bars.APIs or {}
+Bars.APIs.NativeSpecialBars = {
+    Sync = NativeSpecial.Sync,
+    Release = NativeSpecial.Release,
+    SetFailureObserver = NativeSpecial.SetFailureObserver,
+}

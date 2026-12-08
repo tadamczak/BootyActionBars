@@ -59,9 +59,9 @@ end
 -- to the retained icon rectangle instead of scaling the button or bar.
 function Effects.SyncNative(record)
     local owner, button = record.owner, record.button
-    local count = owner.view.count or table.getn(owner.view.buttons)
+    local count = owner.view:GetVisibleCount()
     local shown = Effects.UsesNative(owner) and owner.visible and not record.suspended and not record.expired
-        and owner.effectA>0 and button.index <= count and not button.emptyHidden and record.enabled and record.start > 0 and record.duration > 0
+        and owner.effectA>0 and record.index <= count and not button.emptyHidden and record.enabled and record.start > 0 and record.duration > 0
     if not shown then Effects.HideNative(record); return end
     local model = button.cooldown
     if record.nativeAlpha ~= owner.effectA then
@@ -249,3 +249,14 @@ function Effects.Paint(record, now)
         if record.revision == revision and record.activeIndex and not record.suspended then Visibility(record, region, true, true) end
     elseif record.flashEffect then Visibility(record, record.flashEffect, false, true) end
 end
+
+Bars.APIs = Bars.APIs or {}
+Bars.APIs.CooldownEffects = {
+    Configure = Effects.Configure,
+    UsesNative = Effects.UsesNative,
+    Demand = Effects.Demand,
+    HideNative = Effects.HideNative,
+    SyncNative = Effects.SyncNative,
+    Hide = Effects.Hide,
+    Paint = Effects.Paint,
+}

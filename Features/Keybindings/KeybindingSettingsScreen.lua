@@ -23,15 +23,15 @@ function Keybindings.Create(parent, host, ownerView)
     end
     local assign, cancel, clear = Action("Assign keys", 112), Action("Cancel", 72), Action("Clear keybinding", 144)
     assign:SetScript("OnClick", function()
-        local editor = Bars.Modules.BindingEditor
+        local editor = Bars.APIs.BindingEditor
         if editor and editor.IsEditing() then Complete(editor.Save())
-        else Complete(Bars.Core.Runtime.SetBindingEditing(true)) end
+        else Complete(Bars.APIs.Bindings.SetBindingEditing(true)) end
     end)
     cancel:SetScript("OnClick", function()
-        local editor = Bars.Modules.BindingEditor; if editor then Complete(editor.Cancel()) end
+        local editor = Bars.APIs.BindingEditor; if editor then Complete(editor.Cancel()) end
     end)
     clear:SetScript("OnClick", function()
-        local editor = Bars.Modules.BindingEditor; local state = editor and editor.GetState()
+        local editor = Bars.APIs.BindingEditor; local state = editor and editor.GetStatus()
         if state and state.editing and state.armed and not state.confirming then Complete(editor.ClearSelection()) end
     end)
     local status = UI.CreateComponentLabel(page, "", "white")
@@ -39,7 +39,7 @@ function Keybindings.Create(parent, host, ownerView)
     ownerView.bindingButton, ownerView.bindingSaveButton, ownerView.bindingCancelButton = assign, assign, cancel
     ownerView.bindingClearButton, ownerView.bindingStatus = clear, status
     view.actions, view.help = {assign, cancel, clear}, help
-    Bars.Modules.BindingEditor.SetControls(view.actions)
+    Bars.APIs.BindingEditor.SetControls(view.actions)
     local function Text(label, top, width)
         label:ClearAllPoints(); label:SetPoint("TOPLEFT", page, "TOPLEFT", 16, -top)
         label:SetWidth(width); label:SetHeight(UI.MeasureTextHeight(label, width))
@@ -61,11 +61,11 @@ function Keybindings.Create(parent, host, ownerView)
     end
     function view:Refresh()
         if not frame:IsVisible() then return end
-        local editor = Bars.Modules.BindingEditor; local state = editor and editor.GetState()
+        local editor = Bars.APIs.BindingEditor; local state = editor and editor.GetStatus()
         local active = editor and editor.IsEditing() or false
         local confirming = state and state.confirming == true
         assign:SetText(active and "Save keys" or "Assign keys")
-        UI.SetButtonEnabled(assign, Bars.Core.Runtime.IsAvailable() and editor ~= nil and not confirming)
+        UI.SetButtonEnabled(assign, Bars.APIs.Lifecycle.IsAvailable() and editor ~= nil and not confirming)
         UI.SetButtonEnabled(cancel, active)
         UI.SetButtonEnabled(clear, active and state and state.armed == true and not confirming)
         local text = "Click Assign keys to begin."
@@ -83,7 +83,7 @@ function Keybindings.Create(parent, host, ownerView)
     end
     view.RefreshBindings = view.Refresh
     local function Cleanup()
-        local editor = Bars.Modules.BindingEditor
+        local editor = Bars.APIs.BindingEditor
         if editor and editor.IsEditing() then
             local ok, failure = editor.Cancel(); if not ok and failure then host.Print(failure) end
             return ok, failure
@@ -92,9 +92,14 @@ function Keybindings.Create(parent, host, ownerView)
     end
     frame:SetScript("OnHide", Cleanup)
     function view:Show()
-        if not Bars.Core.Runtime.IsAvailable() then return false end
+        if not Bars.APIs.Lifecycle.IsAvailable() then return false end
         frame:Show(); self:Refresh(); return true
     end
     function view:Hide() local ok, failure = Cleanup(); frame:Hide(); return ok, failure end
     frame:Hide(); return view
 end
+
+Bars.APIs = Bars.APIs or {}
+Bars.APIs.KeybindingSettings = {
+    Create = Keybindings.Create,
+}

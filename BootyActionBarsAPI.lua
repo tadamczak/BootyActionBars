@@ -1,6 +1,8 @@
 local Bars = BootyActionBars
-local Runtime = Bars.Core.Runtime
-Bars.IsNativeBarGuard = Bars.Modules.NativeBar.IsGuardScript
+local APIs = Bars.Core.Composition.Create()
+local Runtime = Bars.Core.Compatibility.Create(APIs)
+Bars.Core.Runtime = Runtime
+Bars.IsNativeBarGuard = Bars.APIs.NativeBar.IsGuardScript
 
 function Bars.GetQuickMenu(host)
     return {{text = "Action Bars", icon = "list", enabled = Runtime.IsAvailable(),
@@ -10,43 +12,7 @@ end
 -- Explicit inspection only. The optional observer owns wrapping and timing;
 -- asking for targets never creates gameplay frames or activates the engine.
 function Bars.GetProfilingTargets()
-    local Engine = Bars.Core.Engine
-    local state = Engine.GetState()
-    local targets = {{kind = "function", owner = Engine, key = "HandleEvent",
-        name = "Action bar events", parameters = 2, results = 0}}
-    local initialized = false
-    local configured, specialConfigured = state.customConfiguredCount or 0, 0
-    local store = BootyActionBarsDB
-    if type(store) == "table" then
-        configured = 0
-        for _, id in ipairs(Bars.Services.BarConfig.CustomIDs) do if Bars.Services.BarMerging.Shown(store, id) then configured = configured + 1 end end
-        for _, id in ipairs({7, 8}) do if Bars.Services.BarMerging.Shown(store, id) then specialConfigured = specialConfigured + 1 end end
-    end
-    for _, barId in ipairs(Bars.Services.BarConfig.OrdinaryIDs) do
-        local view = state.views and state.views[barId]
-        if barId == 1 and not view then view = state.view end
-        if view then
-            initialized = true
-            for index = 1, 12 do
-                local button = view.buttons[index]
-                if button and button.cooldown then
-                    local name = barId == 1 and "Cooldown " .. index or "Bar " .. Bars.Services.BarConfig.Page(barId) .. " cooldown " .. index
-                    targets[table.getn(targets) + 1] = {kind = "script", frame = button.cooldown,
-                        script = "OnUpdateModel", name = name, parameters = 0, results = 0}
-                end
-            end
-        end
-    end
-    return {contractVersion = 1, productVersion = Bars.version,
-        active = state.active == true, requested = state.requested == true,
-        subscribed = state.subscribed == true, framesInitialized = initialized,
-        customRevision = state.customRevision or 0,
-        customConfiguredCount = configured,
-        customActiveCount = state.customActiveCount or 0,
-        specialConfiguredCount = specialConfigured,
-        runtimeStopped = Runtime.GetState().stopped == true,
-        settingsEnabled = type(BootyActionBarsDB) == "table" and BootyActionBarsDB.trialBarEnabled == true,
-        targets = targets}
+    return APIs.Engine.GetProfilingTargets(Bars.version, APIs.Lifecycle.IsStopped())
 end
 
 Bars.Product = {

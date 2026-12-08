@@ -2,32 +2,31 @@ local Bars = BootyActionBars
 local Controller = {}
 Bars.Modules.BehaviorCommands = Controller
 
--- Bind once at startup; runtime methods retain their original identities and state.
-function Controller.Attach(Runtime, context)
-    local state = context.state
-    local RefreshView = context.RefreshView
-    local CallLifecycle = context.CallLifecycle
-    local SyncEngine = context.SyncEngine
+function Controller.Create(dependencies)
+    local api, state = {}, {}
+    local RefreshView = dependencies.Settings.Refresh
+    local CallLifecycle = dependencies.call
+    local SyncEngine = dependencies.synchronize
 
-    function Runtime.GetMainBarFollowClient()
+    function api.GetMainBarFollowClient()
         local store, failure = Bars.Database.Ensure()
         if not store then return nil, failure end
         return store.mainBarFollowClient ~= false
     end
     local function SetMainBarFollowClient(value)
-        if not Runtime.IsAvailable() or type(value) ~= "boolean" then
+        if not dependencies.Lifecycle.IsAvailable() or type(value) ~= "boolean" then
             return false, "Choose whether Main Action Bar follows client pages and forms."
         end
         local store, failure = Bars.Database.Ensure()
         if not store then return false, failure end
-        if Runtime.GetMergeOwner(1) ~= 1 then return false, "Main Action Bar uses its merge owner's settings." end
+        if dependencies.Layout.GetMergeOwner(1) ~= 1 then return false, "Main Action Bar uses its merge owner's settings." end
         if (store.mainBarFollowClient ~= false) == value then return true end
-        if type(Bars.Core.Engine.ConfigureMainFollowing) ~= "function" then return false, "Main action bar following is unavailable." end
+        if type(Bars.APIs.Engine.ConfigureMainFollowing) ~= "function" then return false, "Main action bar following is unavailable." end
         local previous, enabled = store.mainBarFollowClient, store.trialBarEnabled
-        local ended, reason = CallLifecycle(Bars.Modules.Editor.End)
+        local ended, reason = CallLifecycle(Bars.APIs.Editor.End)
         if not ended then return false, reason end
-        if Bars.Modules.BindingEditor then
-            ended, reason = CallLifecycle(Bars.Modules.BindingEditor.Cancel)
+        if Bars.APIs.BindingEditor then
+            ended, reason = CallLifecycle(Bars.APIs.BindingEditor.Cancel)
             if not ended then return false, reason end
         end
         if BootyActionBarsDB ~= store or store.mainBarFollowClient ~= previous or store.trialBarEnabled ~= enabled then
@@ -45,35 +44,35 @@ function Controller.Attach(Runtime, context)
         end
         RefreshView(); return true
     end
-    function Runtime.SetMainBarFollowClient(value)
+    function api.SetMainBarFollowClient(value)
         if state.mainFollowingBusy then return false, "Main action bar following is already being changed." end
         state.mainFollowingBusy = true
         local ok, failure = CallLifecycle(SetMainBarFollowClient, value)
         state.mainFollowingBusy = nil
         return ok, failure
     end
-    function Runtime.GetBarBehaviors(id)
-        if not Runtime.IsAvailable() then return nil, "BootyActionBars is stopped or waiting for login." end
-        return Bars.Modules.BehaviorEditor.GetRules(id)
+    function api.GetBarBehaviors(id)
+        if not dependencies.Lifecycle.IsAvailable() then return nil, "BootyActionBars is stopped or waiting for login." end
+        return Bars.APIs.BehaviorEditor.GetRules(id)
     end
-    function Runtime.GetBehaviorCatalog()
-        if not Runtime.IsAvailable() then return nil, "BootyActionBars is stopped or waiting for login." end
-        return Bars.Modules.BehaviorEditor.ReadCatalog()
+    function api.GetBehaviorCatalog()
+        if not dependencies.Lifecycle.IsAvailable() then return nil, "BootyActionBars is stopped or waiting for login." end
+        return Bars.APIs.BehaviorEditor.ReadCatalog()
     end
-    function Runtime.CaptureBarBehaviors(id)
-        if not Runtime.IsAvailable() then return nil, "BootyActionBars is stopped or waiting for login." end
-        return Bars.Modules.BehaviorEditor.Capture(id)
+    function api.CaptureBarBehaviors(id)
+        if not dependencies.Lifecycle.IsAvailable() then return nil, "BootyActionBars is stopped or waiting for login." end
+        return Bars.APIs.BehaviorEditor.Capture(id)
     end
-    function Runtime.ValidateBarBehaviorCapture(id, token)
-        if not Runtime.IsAvailable() then return false, "BootyActionBars is stopped or waiting for login." end
-        return CallLifecycle(Bars.Modules.BehaviorEditor.ValidateCapture, token, id)
+    function api.ValidateBarBehaviorCapture(id, token)
+        if not dependencies.Lifecycle.IsAvailable() then return false, "BootyActionBars is stopped or waiting for login." end
+        return CallLifecycle(Bars.APIs.BehaviorEditor.ValidateCapture, token, id)
     end
     local function CompleteBehavior(callback, id, index, value, token)
-        if not Runtime.IsAvailable() then return false, "BootyActionBars is stopped or waiting for login." end
+        if not dependencies.Lifecycle.IsAvailable() then return false, "BootyActionBars is stopped or waiting for login." end
         local capture = token
-        if callback == Bars.Modules.BehaviorEditor.Remove then capture = value end
+        if callback == Bars.APIs.BehaviorEditor.Remove then capture = value end
         if capture ~= nil then
-            local current, reason = Runtime.ValidateBarBehaviorCapture(id, capture)
+            local current, reason = api.ValidateBarBehaviorCapture(id, capture)
             -- A stale modal cannot run the defaults pipeline indirectly through a
             -- UI refresh. The third result tells the caller to report only.
             if not current then return false, reason, true end
@@ -81,7 +80,7 @@ function Controller.Attach(Runtime, context)
         local owner = BootyActionBarsDB
         local ok, failure = CallLifecycle(callback, id, index, value, token)
         if not ok and capture ~= nil then
-            local current = Runtime.ValidateBarBehaviorCapture(id, capture)
+            local current = api.ValidateBarBehaviorCapture(id, capture)
             if not current then return false, failure, true end
         end
         if not ok and BootyActionBarsDB ~= owner then
@@ -91,13 +90,14 @@ function Controller.Attach(Runtime, context)
         RefreshView()
         return ok, failure
     end
-    function Runtime.SetBarBehavior(id, index, rule, token)
-        return CompleteBehavior(Bars.Modules.BehaviorEditor.Update, id, index, rule, token)
+    function api.SetBarBehavior(id, index, rule, token)
+        return CompleteBehavior(Bars.APIs.BehaviorEditor.Update, id, index, rule, token)
     end
-    function Runtime.RemoveBarBehavior(id, index, token)
-        return CompleteBehavior(Bars.Modules.BehaviorEditor.Remove, id, index, token)
+    function api.RemoveBarBehavior(id, index, token)
+        return CompleteBehavior(Bars.APIs.BehaviorEditor.Remove, id, index, token)
     end
-    function Runtime.MoveBarBehavior(id, index, destination, token)
-        return CompleteBehavior(Bars.Modules.BehaviorEditor.Move, id, index, destination, token)
+    function api.MoveBarBehavior(id, index, destination, token)
+        return CompleteBehavior(Bars.APIs.BehaviorEditor.Move, id, index, destination, token)
     end
+    return api
 end

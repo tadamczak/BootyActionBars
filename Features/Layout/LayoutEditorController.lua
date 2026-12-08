@@ -43,14 +43,13 @@ local function Report(failure)
     state.failure = failure
 end
 local function LiveView(id)
-    if id == 7 or id == 8 then return Bars.Modules.SpecialBars and Bars.Modules.SpecialBars.GetView(id) end
-    local engine = Bars.Core.Engine.GetState()
-    return engine.views and engine.views[id] or id == 1 and engine.view or nil
+    if id == 7 or id == 8 then return Bars.APIs.SpecialBars and Bars.APIs.SpecialBars.GetLayoutSurface(id) end
+    return Bars.APIs.Engine.GetLayoutSurface(id)
 end
 local function View(id)
     if MergeOwner(id) ~= id then return nil end
     local live = LiveView(id)
-    if live and not live.editPreview and live.frame:IsVisible() then return live end
+    if live and not live:IsPreview() and live.frame:IsVisible() then return live end
     local anchor = state.anchors[id]
     if state.editing and state.showAnchors and anchor and anchor.frame:IsVisible() then return anchor end
     return live
@@ -93,21 +92,21 @@ local function ApplyRecord(view, record, force)
     local value, failure = Layout.Resolve(view.id, record, context.width, context.height, Slots(view.id))
     if not value then return false, failure end
     value.parentScale = context.scale
-    local previous = view.layoutDrawing
-    if not force and view.displayReady ~= false and Layout.EqualDrawing(previous, value) then return true end
+    local previous = view:GetDrawing()
+    if not force and view:IsDisplayReady() and Layout.EqualDrawing(previous, value) then return true end
     local geometry = force == true or not Layout.EqualGeometry(previous, value)
     local ok, reason = Try(Drawing, view, value, false, geometry)
     if not ok then
         if previous then
             local restored, restoreFailure = Try(Drawing, view, previous, true, geometry)
             if not restored then
-                view.layoutDrawing = nil
+                view:InvalidateDrawing()
                 reason = reason .. " Restoration: " .. tostring(restoreFailure)
             end
         end
         return false, reason
     end
-    view.layoutDrawing = value
+    view:SetDrawing(value)
     return true
 end
 function Editor.Configure(store)
@@ -130,6 +129,7 @@ function Editor.GetLayout(id)
 end
 function Editor.GetGlobalLayout() return Layout.ReadGlobal(state.store and state.store.globalLayout) end
 function Editor.ApplyView(view, force)
+    if view and view.GetLayoutSurface then view = view:GetLayoutSurface() end
     if not view or not Layout.ValidID(view.id) then return false, "Action bar view identity is unavailable." end
     if MergeOwner(view.id) ~= view.id then return true end
     local record, failure = Editor.GetLayout(view.id)
@@ -217,7 +217,7 @@ local function Commit(id, candidate, reset, expected, positionOnly, rawCandidate
     end
     -- Profiling must also see attempted geometry changes which are rolled
     -- back after a native setter failure.
-    Bars.Core.Engine.MarkLayoutChanged()
+    Bars.APIs.Engine.MarkLayoutChanged()
     if view and view.frame:IsVisible() then
         local ok, message = ApplyRecord(view, candidate, false)
         if not ok then return false, message end
@@ -535,7 +535,7 @@ local function SetGlobalPatch(patch)
         end
     end
     if not Owned() then return Repair("Global action bar settings ownership changed while cancelling input.") end
-    Bars.Core.Engine.MarkLayoutChanged()
+    Bars.APIs.Engine.MarkLayoutChanged()
     local firstFailure
     for _, id in ipairs(Config.LayoutIDs) do
         local view = View(id)
@@ -610,7 +610,7 @@ local function DragStart(id)
     if not ok then return false, reason end
     state.drags[id] = {view = view, store = store, layouts = store.barLayouts,
         record = store.barLayouts and store.barLayouts[id], original = original, context = context}
-    Bars.Core.Engine.MarkLayoutChanged()
+    Bars.APIs.Engine.MarkLayoutChanged()
     ok, reason = Try(view.frame.StartMoving, view.frame)
     if not ok then CancelDrag(id); return false, reason end
     return true
@@ -651,12 +651,12 @@ end
 local function CreateHandle(view)
     local name = "BootyActionBarsBar" .. view.id .. "MoveHandle"
     if _G[name] then error("An action bar editing handle already owns this name.") end
-    local drawing = view.layoutDrawing
+    local drawing = view:GetDrawing()
     if not drawing then error("Action bar geometry is unavailable for its editing handle.") end
     -- A transparent hit target intercepts the whole bar while its live icons
     -- and cooldowns remain visible below it. The existing outline owns gold.
     local handle = UI.CreateControl(name, view.frame)
-    state.handles[view.id], view.editHandle = handle, handle
+    state.handles[view.id] = handle
     handle:Hide()
     handle:SetWidth(drawing.barWidth); handle:SetHeight(drawing.barHeight)
     handle:EnableMouse(true)
@@ -679,12 +679,12 @@ EnsureHandle = function(view)
             local partial = _G["BootyActionBarsBar" .. id .. "MoveHandle"]
             if partial and type(partial.GetParent) == "function" then
                 local inspected, parent = Run(partial.GetParent, partial)
-                if inspected and parent == view.frame then state.handles[id], view.editHandle = partial, partial end
+                if inspected and parent == view.frame then state.handles[id] = partial end
             end
             state.handleFailures[id] = created
             return false, created
         end
-        handle, state.handles[id], view.editHandle = created, created, created
+        handle, state.handles[id] = created, created
     end
     if handle:GetParent() ~= view.frame then
         local cancelled, failure = CancelDrag(id)
@@ -694,7 +694,6 @@ EnsureHandle = function(view)
         handle:SetFrameLevel(view.frame:GetFrameLevel() + 10)
         UI.SetProjectButtonOutline(handle, true)
     end
-    view.editHandle = handle
     handle:SetScript("OnDragStart", Start); handle:SetScript("OnDragStop", Stop); handle:SetScript("OnHide", Hidden)
     handle:Show()
     return true
@@ -740,8 +739,8 @@ end
 function Editor.End()
     state.editing = false
     local ok, firstFailure = CancelAll()
-    if Bars.Modules.SpecialBars then
-        local ended, failure = Try(Bars.Modules.SpecialBars.SetEditing, false, false)
+    if Bars.APIs.SpecialBars then
+        local ended, failure = Try(Bars.APIs.SpecialBars.SetEditing, false, false)
         if not ended and not firstFailure then firstFailure = failure end
     end
     for _, id in ipairs(Config.LayoutIDs) do
@@ -766,7 +765,6 @@ local function CreateAnchor(id)
     if _G[name] then error("An action bar layout anchor already owns this name.") end
     local frame = UI.CreateContainer(name, UIParent)
     local view = {id = id, frame = frame, geometryAnchor = true, displayReady = true}
-    state.anchors[id] = view
     frame:Hide(); frame:SetMovable(true)
     if frame.SetDontSavePosition then frame:SetDontSavePosition(true) end
     if frame.SetUserPlaced then frame:SetUserPlaced(false) end
@@ -781,7 +779,12 @@ local function CreateAnchor(id)
     end
     function view:SetDisplay() self.displayReady = true; return true end
     function view:CancelInput() return true end
-    return view
+    local surface = Bars.APIs.BarSurface.Create({id = id, frame = frame, geometryAnchor = true,
+        setGrid = function(value) return view:SetGrid(value) end,
+        setDisplay = function(value, repair) return view:SetDisplay(value, repair) end,
+        cancelInput = function() return true end})
+    state.anchors[id] = surface
+    return surface
 end
 local function Anchor(id)
     if state.anchorFailures[id] then return nil, state.anchorFailures[id] end
@@ -876,7 +879,7 @@ local function Sync()
     for _, id in ipairs(Config.LayoutIDs) do
         local live, view = LiveView(id), nil
         local independent = Bars.Services.BarMerging.Read(state.store and state.store.barMerges, id) == id
-        if independent and live and not live.editPreview and live.frame:IsVisible() then view = live end
+        if independent and live and not live:IsPreview() and live.frame:IsVisible() then view = live end
         if independent and not view and state.editing and state.showAnchors then
             local reason
             view, reason = Anchor(id)
@@ -894,7 +897,7 @@ local function Sync()
             local ok, failure = true, nil
             if view.SetEditing then ok, failure = Try(view.SetEditing, view, state.editing) end
             if ok then ok, failure = Editor.ApplyView(view) end
-            if ok and view.geometryAnchor then ok, failure = Try(view.frame.Show, view.frame) end
+            if ok and view:IsGeometryAnchor() then ok, failure = Try(view.frame.Show, view.frame) end
             if ok and state.editing then ok, failure = Try(EnsureHandle, view) end
             if not ok and not firstFailure then firstFailure = failure end
         elseif state.handles[id] then
@@ -913,7 +916,7 @@ end
 function Editor.Sync()
     local ran, ok, failure = Run(Sync)
     if not ran then return false, ok end
-    if ok and Bars.Modules.BarGroups then ok, failure = Bars.Modules.BarGroups.Refresh() end
+    if ok and Bars.APIs.BarGroups then ok, failure = Bars.APIs.BarGroups.Refresh() end
     return ok, failure
 end
 function Editor.SetShowAnchors(value)
@@ -943,7 +946,7 @@ function Editor.SetShowGrid(value)
     return ok, failure
 end
 function Editor.Begin()
-    if not state.active or not Bars.Core.Engine.GetState().active then return false, "Enable and show the action bars before editing." end
+    if not state.active or not Bars.APIs.Engine.IsActive() then return false, "Enable and show the action bars before editing." end
     if state.editing then return true end
     state.editing = true
     for _, id in ipairs(Config.LayoutIDs) do
@@ -953,8 +956,8 @@ function Editor.Begin()
             if not ok then Editor.End(); return false, failure end
         end
     end
-    if Bars.Modules.SpecialBars then
-        local prepared, failure = Try(Bars.Modules.SpecialBars.SetEditing, true, false)
+    if Bars.APIs.SpecialBars then
+        local prepared, failure = Try(Bars.APIs.SpecialBars.SetEditing, true, false)
         if not prepared then Editor.End(); return false, failure end
     end
     local ok, failure = Editor.Sync()
@@ -968,11 +971,11 @@ ContextEvent = function()
     local ran, context = Run(Screen, true)
     if not ran then Report(context); CancelAll(); return end
     if SameContext(context, state.context) then return end
-    Bars.Core.Engine.MarkLayoutChanged()
+    Bars.APIs.Engine.MarkLayoutChanged()
     local ok, failure = CancelAll()
     state.context = context
     local synced, reason = Editor.Sync()
-    local utilities = Bars.Modules.NativeUtilityBars
+    local utilities = Bars.APIs.NativeUtilityBars
     if utilities then
         local updated, detail = Try(utilities.OnContextChanged)
         if not updated and synced then synced, reason = false, detail end
@@ -1001,3 +1004,35 @@ function Editor.OnActivity(active)
     return Editor.Sync()
 end
 function Editor.GetState() return state end
+
+Bars.APIs = Bars.APIs or {}
+Bars.APIs.Editor = {
+    Configure = Editor.Configure,
+    GetLayout = Editor.GetLayout,
+    GetGlobalLayout = Editor.GetGlobalLayout,
+    ApplyView = Editor.ApplyView,
+    SetScale = Editor.SetScale,
+    SetGrid = Editor.SetGrid,
+    SetDisplay = Editor.SetDisplay,
+    SetAppearance = Editor.SetAppearance,
+    SetColor = Editor.SetColor,
+    SetPosition = Editor.SetPosition,
+    Reset = Editor.Reset,
+    SetUseGlobalLayout = Editor.SetUseGlobalLayout,
+    CopyGlobalSettings = Editor.CopyGlobalSettings,
+    SetGlobalLayout = Editor.SetGlobalLayout,
+    SetGlobalColor = Editor.SetGlobalColor,
+    ApplyGameButtonDefaults = Editor.ApplyGameButtonDefaults,
+    CancelPending = Editor.CancelPending,
+    End = Editor.End,
+    OnBarHidden = Editor.OnBarHidden,
+    GetGroupAnchor = Editor.GetGroupAnchor,
+    SetGroupExtent = Editor.SetGroupExtent,
+    GetGroupHandle = Editor.GetGroupHandle,
+    Sync = Editor.Sync,
+    SetShowAnchors = Editor.SetShowAnchors,
+    SetShowGrid = Editor.SetShowGrid,
+    Begin = Editor.Begin,
+    IsEditing = Editor.IsEditing,
+    OnActivity = Editor.OnActivity,
+}

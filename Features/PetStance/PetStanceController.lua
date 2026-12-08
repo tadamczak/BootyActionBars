@@ -2,11 +2,16 @@ local Bars = BootyActionBars
 local UI = Bars.UI.ComponentsAPI
 local Special = {}
 Bars.Modules.SpecialBars = Special
-local Appearance = Bars.Modules.ButtonAppearance
+local Appearance = Bars.APIs.ButtonAppearance
 local function Countdown(method, first, second, third, fourth)
-    local owner = Bars.Modules.CooldownText
+    local owner = Bars.APIs.CooldownText
     if owner then
-        local ok, failure = owner[method](first, second, third, fourth)
+        local ok, failure
+        if method == "Attach" then
+            ok, failure = owner.Attach(first, first.bar:GetAppearanceTarget(), first.index)
+        elseif method == "ConfigureView" or method == "SetViewVisible" or method == "SuspendView" then
+            ok, failure = owner[method](first:GetAppearanceTarget(), second, third, fourth)
+        else ok, failure = owner[method](first, second, third, fourth) end
         if ok == false then error(failure or "Cooldown text update failed.") end
     end
     return true
@@ -27,11 +32,11 @@ local Sync, Refresh, StopKind, Remove
 local visibilityObserver, visibilityDepth = nil, 0
 local observedPet, observedStance = false, false
 local function BindingMode()
-    local editor = Bars.Modules.BindingEditor
+    local editor = Bars.APIs.BindingEditor
     return editor and editor.IsEditing and editor.IsEditing() or false
 end
 local function LayoutMode()
-    local editor = Bars.Modules.Editor
+    local editor = Bars.APIs.Editor
     return editor and editor.IsEditing and editor.IsEditing() or false
 end
 local UpdateEmpty
@@ -143,7 +148,7 @@ local function Click()
     if BindingMode() then
         Appearance.SetChecked(this,this.rendered.current)
         this.mousePressed, this.mouseHeld = false, false
-        if not Bars.Modules.BindingEditor.CaptureMouseButton(arg1) then Bars.Modules.BindingEditor.SelectButton(this, this.bar.id, this.index) end
+        if not Bars.APIs.BindingEditor.CaptureMouseButton(arg1) then Bars.APIs.BindingEditor.SelectButton(this, this.bar.id, this.index) end
         return
     end
     if arg1 ~= "LeftButton" and arg1 ~= "RightButton" then return end
@@ -210,7 +215,7 @@ local function BindingLabel(button, force, saved)
     if saved and button.draftActive then button.bindingKey = button.draftPrimary end
     local editing = BindingMode()
     local first, second, known = button.bindingKey, nil, false
-    if editing and Bars.Modules.BindingEditor.GetDraftKey then first, second, known = Bars.Modules.BindingEditor.GetDraftKey(button.bindingCommand, first) end
+    if editing and Bars.APIs.BindingEditor.GetDraftKey then first, second, known = Bars.APIs.BindingEditor.GetDraftKey(button.bindingCommand, first) end
     local shown = editing or button.bar.showHotkeys
     if not shown and not button.bindingLabelAssign then
         if force or button.bindingLabelShown ~= false then button.hotkey:Hide(); button.bindingLabelShown = false end
@@ -299,8 +304,8 @@ local function Hidden()
     if not countdownHidden and ok then ok, failure = false, countdownFailure end
     local removed, reason = Remove(owner, transient[owner.kind])
     if not removed and ok then ok, failure = false, reason end
-    if Bars.Modules.Editor then
-        local ended, reason = Run(Bars.Modules.Editor.OnBarHidden, view.id)
+    if Bars.APIs.Editor then
+        local ended, reason = Run(Bars.APIs.Editor.OnBarHidden, view.id)
         if not ended and ok then ok, failure = false, reason end
     end
     local notified, reason = Run(NotifyVisibility)
@@ -323,6 +328,12 @@ local function Create(owner)
         showTitle = true, showHotkeys = true, showCounts = true, showEmptyButtons = true,
         displayReady = true, service = owner.service}
     state.views[owner.id] = view; frame.bar = view
+    view.appearanceTarget = Appearance.CreateTarget({id = view.id, frame = frame, buttons = view.buttons,
+        getLayoutButtons = function() return view.layoutButtons or view.buttons end,
+        isMergedChild = function() return view.mergeHost ~= nil and view.mergeHost ~= view end,
+        getTitle = function() return view.title end,
+        getVisibleCount = function() return view.count or table.getn(view.buttons) end})
+    function view:GetAppearanceTarget() return self.appearanceTarget end
     frame:SetMovable(true)
     if frame.SetDontSavePosition then frame:SetDontSavePosition(true) end
     if frame.SetUserPlaced then frame:SetUserPlaced(false) end
@@ -342,7 +353,7 @@ local function Create(owner)
         button.icon = UI.CreateTexture(button, buttonName .. "Icon", "ARTWORK")
         button.icon:SetPoint("TOPLEFT", button, "TOPLEFT", 4, -4)
         button.icon:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -4, 4)
-        Appearance.InitializeButton(button)
+        Appearance.InitializeButton(button, view:GetAppearanceTarget())
         button.pressFeedback = UI.CreateNativeActionButtonFeedback(button, "pressed")
         button.autocastable = UI.CreateNativeActionButtonFeedback(button, "autocast", button.icon)
         button.cooldown = UI.CreateModel(buttonName .. "Cooldown", button, "CooldownFrameTemplate")
@@ -390,8 +401,8 @@ local function Create(owner)
         return ok and hidden and countdownHidden, failure or reason or countdownFailure
     end
     function view:Show()
-        if Bars.Modules.Editor then
-            local ok, failure = Bars.Modules.Editor.ApplyView(self, true)
+        if Bars.APIs.Editor then
+            local ok, failure = Bars.APIs.Editor.ApplyView(self:GetLayoutSurface(), true)
             if not ok then return false, failure end
         end
         self.frame:Show(); Countdown("SetViewVisible", self, true); return true
@@ -415,7 +426,7 @@ local function Create(owner)
         self.title:SetWidth(value.barWidth); return true
     end
     function view:SetDisplay(value, repair)
-        Appearance.ApplyView(self, value, repair)
+        self.appearanceTarget:Apply(value, repair)
         Countdown("ConfigureView", self, value)
         local rebuild = repair == true or not self.displayReady
         local titleChanged, keysChanged = rebuild or self.showTitle ~= value.showTitle, rebuild or self.showHotkeys ~= value.showHotkeys
@@ -453,6 +464,38 @@ local function Create(owner)
         end
         return firstFailure == nil, firstFailure
     end
+    view.layoutSurface = Bars.APIs.BarSurface.Create({id = view.id, frame = frame,
+        isDisplayReady = function() return view.displayReady ~= false end,
+        isPreview = function() return view.editPreview == true end,
+        setGrid = function(value) return view:SetGrid(value) end,
+        setDisplay = function(value, repair) return view:SetDisplay(value, repair) end,
+        cancelInput = function(skip, preserveHover) return view:CancelInput(skip, preserveHover) end,
+        setEditing = function(value) return view:SetEditing(value) end,
+        getDecoration = function() return view.appearanceTarget:GetGroup() end,
+        setDecoration = function(value) return view.appearanceTarget:SetGroup(value) end,
+        getLevel = function()
+            local level = frame:GetFrameLevel()
+            for _, button in ipairs(view.layoutButtons or view.buttons) do
+                level = math.max(level, button:GetFrameLevel(), button.cooldown and button.cooldown:GetFrameLevel() or 0, button.cooldownTextHolder and button.cooldownTextHolder:GetFrameLevel() or 0)
+            end
+            return level
+        end,
+    })
+    function view:GetLayoutSurface() return self.layoutSurface end
+    for index, button in ipairs(view.buttons) do
+        local targetButton, targetIndex = button, index
+        local target = Bars.APIs.BindingTarget.Create({barId = view.id, index = index, frame = button,
+            setSelected = function(selected)
+                targetButton.bindingSelected = selected == true
+                local ok, failure = view:SetBindingSelected(targetIndex, selected)
+                return ok, failure
+            end})
+        function button:GetBindingTarget() return target end
+    end
+    function view:GetBindingTarget(index) local button = self.buttons[index]; return button and button:GetBindingTarget() end
+    function view:FindBindingTarget()
+        for index = 1, table.getn(self.buttons) do local target = self:GetBindingTarget(index); if target:IsUnderMouse() then return target end end
+    end
     return view
 end
 Remove = function(owner, list)
@@ -489,8 +532,8 @@ local function StopBody(owner, all)
         local hidden, failure = Run(view.Hide, view)
         if hidden then view.editPreview = false end
         if not hidden and not firstFailure then firstFailure = failure end
-        if Bars.Modules.Editor then
-            local ended, reason = Run(Bars.Modules.Editor.OnBarHidden, owner.id)
+        if Bars.APIs.Editor then
+            local ended, reason = Run(Bars.APIs.Editor.OnBarHidden, owner.id)
             if not ended and not firstFailure then firstFailure = reason end
         end
     end
@@ -522,7 +565,7 @@ local function SyncBody(owner)
     local ran, view = pcall(Create, owner)
     this, event, arg1 = previousThis, previousEvent, previousArg
     if not ran then owner.creationFailure = tostring(view); return false, owner.creationFailure end
-    local editor = Bars.Modules.Editor
+    local editor = Bars.APIs.Editor
     if editor then
         local layout, failure = editor.GetLayout(view.id)
         if not layout then return false, failure end
@@ -721,3 +764,49 @@ function Special.RefreshButtonVisibility()
     return firstFailure == nil, firstFailure
 end
 function Special.GetState() return state end
+
+function Special.GetLayoutSurface(id, mergedOwner)
+
+    local view = state.views[id]
+    return view and view.GetLayoutSurface and view:GetLayoutSurface()
+end
+function Special.GetBindingTarget(id, index)
+    local view = state.views[id]; return view and view.GetBindingTarget and view:GetBindingTarget(index)
+end
+function Special.FindBindingTarget()
+    for id = 7, 8 do local view = state.views[id]; local target = view and view.FindBindingTarget and view:FindBindingTarget(); if target then return target end end
+end
+local function VisitPresentation(operation, first)
+    local failure
+    for _, view in pairs(state.views) do
+        local callback = view[operation]
+        if callback then
+            local ok, reason = Run(callback, view, first)
+            if not ok then failure = failure or reason end
+        end
+    end
+    return failure == nil, failure
+end
+
+function Special.SetViewsEditing(value) return VisitPresentation("SetEditing", value) end
+function Special.CancelViewInputs() return VisitPresentation("CancelInput") end
+function Special.RefreshViewBindings(saved) return VisitPresentation("RefreshBindingDraft", saved) end
+
+Bars.APIs = Bars.APIs or {}
+Bars.APIs.SpecialBars = {
+    GetLiveVisibility = Special.GetLiveVisibility,
+    SetVisibilityObserver = Special.SetVisibilityObserver,
+    Configure = Special.Configure,
+    Enable = Special.Enable,
+    Disable = Special.Disable,
+    SetEditing = Special.SetEditing,
+    HandleEvent = Special.HandleEvent,
+    UseButton = Special.UseButton,
+    RefreshButtonVisibility = Special.RefreshButtonVisibility,
+    GetLayoutSurface = Special.GetLayoutSurface,
+    GetBindingTarget = Special.GetBindingTarget,
+    FindBindingTarget = Special.FindBindingTarget,
+    SetViewsEditing = Special.SetViewsEditing,
+    CancelViewInputs = Special.CancelViewInputs,
+    RefreshViewBindings = Special.RefreshViewBindings,
+}

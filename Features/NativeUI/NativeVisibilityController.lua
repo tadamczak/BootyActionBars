@@ -2,12 +2,11 @@ local Bars = BootyActionBars
 local Controller = {}
 Bars.Modules.NativeVisibility = Controller
 
--- Bind once at startup; runtime methods retain their original identities and state.
-function Controller.Attach(Runtime, context)
-    local state = context.state
-    local RefreshGroups = context.RefreshGroups
-    local RefreshView = context.RefreshView
-    local CallLifecycle = context.CallLifecycle
+function Controller.Create(dependencies)
+    local api, state = {}, {}
+    local RefreshGroups = dependencies.refreshGroups
+    local RefreshView = dependencies.Settings.Refresh
+    local CallLifecycle = dependencies.call
 
     local nativeEvents = {"PLAYER_ENTERING_WORLD", "ACTIONBAR_PAGE_CHANGED", "UPDATE_BONUS_ACTIONBAR", "UPDATE_SHAPESHIFT_FORMS", "ADDON_LOADED"}
     local hiddenNativeBars = {[3] = true, [4] = true, [5] = true, [6] = true}
@@ -22,13 +21,13 @@ function Controller.Attach(Runtime, context)
     end
     local function UnsubscribeNative()
         if not state.nativeSubscribed then return end
-        for _, name in ipairs(nativeEvents) do BootyLib.Unsubscribe(name, Runtime) end
+        for _, name in ipairs(nativeEvents) do BootyLib.Unsubscribe(name, api) end
         state.nativeSubscribed = false
     end
     local function ReleaseNative()
         -- Every owner must release even if another restoration fails.
-        local ok, failure = CallLifecycle(Bars.Modules.NativeBar.Release)
-        local artwork = Bars.Modules.NativeArtwork
+        local ok, failure = CallLifecycle(Bars.APIs.NativeBar.Release)
+        local artwork = Bars.APIs.NativeArtwork
         if artwork then
             local restored, reason = CallLifecycle(artwork.Release)
             if not restored then
@@ -36,7 +35,7 @@ function Controller.Attach(Runtime, context)
                 ok = false
             end
         end
-        local special = Bars.Modules.NativeSpecialBars
+        local special = Bars.APIs.NativeSpecialBars
         if special then
             local restored, reason = CallLifecycle(special.Release)
             if not restored then
@@ -50,7 +49,7 @@ function Controller.Attach(Runtime, context)
         if state.store then state.store.nativeMainBarEnabled = false end
         UnsubscribeNative()
         local restored, reason = ReleaseNative()
-        local utilities = Bars.Modules.NativeUtilityBars
+        local utilities = Bars.APIs.NativeUtilityBars
         if utilities then
             local released, detail = CallLifecycle(utilities.Release)
             if not released then restored, reason = false, tostring(reason or "") .. " Utilities: " .. tostring(detail) end
@@ -69,10 +68,10 @@ function Controller.Attach(Runtime, context)
     end
     local function NativeRequested()
         local store = state.store
-        return store ~= nil and not state.stopped and store.nativeMainBarEnabled == true
+        return store ~= nil and not dependencies.Lifecycle.IsStopped() and store.nativeMainBarEnabled == true
     end
     local function SyncNativeSpecial(pet, stance)
-        local controller = Bars.Modules.NativeSpecialBars
+        local controller = Bars.APIs.NativeSpecialBars
         if not controller then return true end
         local requested = NativeRequested()
         local ok, failure = CallLifecycle(controller.Sync, requested, requested, requested)
@@ -94,13 +93,13 @@ function Controller.Attach(Runtime, context)
     end
     SyncNative = function()
         state.utilityFailure = nil
-        local controller = Bars.Modules.NativeBar
-        local utilities = Bars.Modules.NativeUtilityBars
+        local controller = Bars.APIs.NativeBar
+        local utilities = Bars.APIs.NativeUtilityBars
         if utilities then
             local configured, failure = CallLifecycle(utilities.Configure, state.store)
             if not configured then state.utilityFailure = failure; return AbortNative(failure) end
             local active = not state.stopped and state.store and state.store.trialBarEnabled == true
-                and Bars.Core.Engine.GetState().active == true
+                and Bars.APIs.Engine.IsActive() == true
             local ok, reason = CallLifecycle(utilities.Sync, active == true, NativeRequested())
             if not ok then state.utilityFailure = reason; return AbortNative(reason) end
         end
@@ -116,7 +115,7 @@ function Controller.Attach(Runtime, context)
         -- Hiding a BAB identity never releases a requested native visibility lease.
         local acquired, acquireFailure = CallLifecycle(controller.Sync, true, hiddenNativeBars)
         if not acquired then return AbortNative(acquireFailure) end
-        local artwork = Bars.Modules.NativeArtwork
+        local artwork = Bars.APIs.NativeArtwork
         if artwork then
             acquired, acquireFailure = CallLifecycle(artwork.Sync, true)
             if not acquired then return AbortNative(acquireFailure) end
@@ -127,7 +126,7 @@ function Controller.Attach(Runtime, context)
             return AbortNative("Native replacement was cancelled while changing visibility.")
         end
         if not state.nativeSubscribed then
-            for _, name in ipairs(nativeEvents) do BootyLib.Subscribe(name, Runtime, NativeEvent) end
+            for _, name in ipairs(nativeEvents) do BootyLib.Subscribe(name, api, NativeEvent) end
             state.nativeSubscribed = true
         end
         state.nativeFailure = nil
@@ -140,8 +139,8 @@ function Controller.Attach(Runtime, context)
         -- Native replacement is optional: refusal preserves healthy BAB gameplay.
         return RefreshGroups()
     end
-    function Runtime.SetNativeEnabled(value)
-        if not Runtime.IsAvailable() then return false, "BootyActionBars is stopped or waiting for login." end
+    function api.SetNativeEnabled(value)
+        if not dependencies.Lifecycle.IsAvailable() then return false, "BootyActionBars is stopped or waiting for login." end
         local store = Bars.Database.Ensure()
         if not store then return false, "BootyActionBars settings are unavailable." end
         state.store = store
@@ -164,5 +163,14 @@ function Controller.Attach(Runtime, context)
         return ok, failure
     end
 
-    return {Sync = SyncNative, OnLeaseFailure = NativeLeaseFailure, OnSpecialVisibility = SpecialVisibilityChanged, OnOrdinaryVisibility = OrdinaryVisibilityChanged}
+    function api.ConfigureStore(store)
+        state.store = store
+        if type(store.lastNativeFailure) == "string" then state.nativeFailure = string.sub(store.lastNativeFailure, 1, 2048) end
+    end
+    function api.GetFailure() return state.nativeFailure end
+    function api.GetUtilityFailure() return state.utilityFailure end
+    function api.IsSubscribed() return state.nativeSubscribed == true end
+    api.Sync, api.OnLeaseFailure = SyncNative, NativeLeaseFailure
+    api.OnSpecialVisibility, api.OnOrdinaryVisibility = SpecialVisibilityChanged, OrdinaryVisibilityChanged
+    return api
 end

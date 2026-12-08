@@ -1,10 +1,10 @@
 local Bars = BootyActionBars
 local Service, UI = Bars.Services.CooldownTextService, Bars.UI.ComponentsAPI
-local Effects = Bars.Modules.CooldownEffects
+local Effects = Bars.APIs.CooldownEffects
 local Config = Bars.Services.BarConfig
 local Module = {}
 Bars.Modules.CooldownText = Module
-local records, views, active = {}, {}, {}
+local records, views, active, byButton = {}, {}, {}, {}
 local state = {activeCount = 0, attachedCount = 0, fastCount = 0}
 local observer, notifying = nil, false
 
@@ -55,9 +55,9 @@ local function TextEligible(record)
 end
 local function Eligible(record)
     local view = record.owner
-    local count = view.view.count or (Config.ValidOrdinaryID(view.view.id) and Config.SLOT_COUNT or 0)
+    local count = view.view:GetVisibleCount()
     return view.visible and not record.suspended and not record.expired
-        and record.button.index <= count and record.button.emptyHidden ~= true
+        and record.index <= count and record.button.emptyHidden ~= true
         and record.enabled and record.start > 0 and record.duration > 0
         and (TextEligible(record) or Effects.Demand(record))
 end
@@ -116,9 +116,8 @@ local function Style(record)
     end
     record.colorBand = band
 end
-local function Attach(button)
-    local view, index = button and button.bar, button and button.index
-    if type(view) ~= "table" or not Config.ValidLayoutID(view.id)
+local function Attach(button, view, index)
+    if type(view) ~= "table" or type(view.GetVisibleCount) ~= "function" or not Config.ValidLayoutID(view.id)
         or type(index) ~= "number" or index < 1 or index ~= math.floor(index)
         or index > Config.SlotCount(view.id) or not button.cooldown then
         return false, "Invalid cooldown button."
@@ -130,8 +129,8 @@ local function Attach(button)
         if record.creationFailure then return false, record.creationFailure end
         return true
     end
-    record = {button = button, owner = Owner(view), start = 0, duration = 0, enabled = false, shown = false}
-    records[id], record.owner.records[index] = record, record
+    record = {button = button, index = index, owner = Owner(view), start = 0, duration = 0, enabled = false, shown = false}
+    records[id], record.owner.records[index], byButton[button] = record, record, record
     state.attachedCount = state.attachedCount + 1
     -- These Models belong to BAB for their pooled lifetime. Installed number
     -- addons honor this flag before allocating their per-button text workers.
@@ -192,10 +191,7 @@ local function ConfigureView(view, drawing)
     end
     return true
 end
-local function Record(button)
-    local owner = button and views[button.bar]
-    return owner and owner.records[button.index]
-end
+local function Record(button) return button and byButton[button] end
 local function Update(button, start, duration, enabled)
     local record = Record(button)
     if not record or record.creationFailure then return false, record and record.creationFailure or "The cooldown text is not attached." end
@@ -308,8 +304,8 @@ local function Run(callback, first, second, third, fourth)
     this, event, arg1 = oldThis, oldEvent, oldArg
     return ok ~= false, failure
 end
-function Module.Attach(button)
-    local ok, failure = Run(Attach, button)
+function Module.Attach(button, target, index)
+    local ok, failure = Run(Attach, button, target, index)
     if not ok and type(button) == "table" then
         local record = Record(button)
         if record and record.button == button and record.creationFailure then record.creationFailure = failure end
@@ -330,3 +326,16 @@ end
 function Module.GetState() return state end
 
 function Module.GetInterval() return state.fastCount > 0 and 1 / 30 or 0.1 end
+
+Bars.APIs = Bars.APIs or {}
+Bars.APIs.CooldownText = {
+    Attach = Module.Attach,
+    ConfigureView = Module.ConfigureView,
+    Update = Module.Update,
+    SuspendView = Module.SuspendView,
+    SetViewVisible = Module.SetViewVisible,
+    Tick = Module.Tick,
+    GetDemand = Module.GetDemand,
+    SetDemandObserver = Module.SetDemandObserver,
+    GetInterval = Module.GetInterval,
+}

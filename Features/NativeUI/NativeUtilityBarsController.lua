@@ -287,7 +287,7 @@ local function PaintArtwork(group, wanted)
     local scene, failure = Layout.ResolveArtwork(group.id, group.preferences, group.width, group.height, shown, art.current)
     if not scene then error(failure) end
     local merged=group.decorationGroup
-    if merged and merged.primary~=group then
+    if merged and merged.primaryID~=group.id then
         scene.backingCount,scene.edgeCount,scene.frontCount,scene.gryphons=0,0,0,"none"
         scene.topOrnament,scene.bottomOrnament="none","none"
     elseif merged then
@@ -449,6 +449,23 @@ local function Ensure(id)
     if group then return group end
     local frame = UI.CreateContainer("BootyActionBarsUtility_" .. id, UIParent)
     group = {id = id, frame = frame}; state.groups[id] = group
+    group.layoutSurface = Bars.APIs.BarSurface.Create({id = id, frame = frame,
+        getSpacing = function() return group.preferences and group.preferences.spacing or 4 end,
+        getDecoration = function() return group.decorationGroup end,
+        setDecoration = function(value) return Utility.SetDecorationGroup(group, value) end,
+        getHandle = function() return group.handle end,
+        getLevel = function()
+            local level = frame:GetFrameLevel()
+            for _, record in ipairs(group.records or {}) do level = math.max(level, record.frame:GetFrameLevel()) end
+            return level
+        end,
+        setExtent = function(width, height, left, top)
+            local handle = group.handle
+            if handle and (handle:ClearAllPoints() == false or handle:SetPoint("TOPLEFT", frame, "TOPLEFT", left or 0, -(top or 0)) == false
+                or handle:SetWidth(width) == false or handle:SetHeight(height) == false) then error("Merged utility handle sizing was declined.") end
+            return true
+        end,
+    })
     frame:Hide(); frame:SetMovable(true)
     if frame.SetDontSavePosition then frame:SetDontSavePosition(true) end
     if frame.SetUserPlaced then frame:SetUserPlaced(false) end
@@ -606,8 +623,8 @@ local function RefreshExperience(group)
     if xp == group.experienceXP and reputation == group.experienceReputation then return end
     CancelDrag(group)
     ApplyGroup("experience")
-    if Bars.Modules.BarGroups then
-        local ok, failure = Bars.Modules.BarGroups.Refresh()
+    if Bars.APIs.BarGroups then
+        local ok, failure = Bars.APIs.BarGroups.Refresh()
         if ok == false then error(failure) end
     end
 end
@@ -736,6 +753,7 @@ function Utility.SetEditing(editing, showAnchors)
 end
 function Utility.GetLayout(id) return Layout.Read(state.store and state.store.utilityLayouts, id) end
 function Utility.GetView(id) return state.groups[id] end
+function Utility.GetLayoutSurface(id) local group = state.groups[id]; return group and group.layoutSurface end
 Commit = function(id, preferences)
     local owner, saved = state.store, state.store.utilityLayouts
     local snapshot = saved and assert(Layout.Copy(saved))
@@ -843,3 +861,18 @@ local function InputBoundary(callback)
     end
 end
 DragStartScript, DragStopScript, DragHiddenScript = InputBoundary(DragStart), InputBoundary(DragStop), InputBoundary(DragHidden)
+
+Bars.APIs = Bars.APIs or {}
+Bars.APIs.NativeUtilityBars = {
+    Configure = Utility.Configure,
+    Sync = Utility.Sync,
+    CancelPending = Utility.CancelPending,
+    SetEditing = Utility.SetEditing,
+    GetLayout = Utility.GetLayout,
+    GetLayoutSurface = Utility.GetLayoutSurface,
+    SetPreference = Utility.SetPreference,
+    Reset = Utility.Reset,
+    OnContextChanged = Utility.OnContextChanged,
+    Release = Utility.Release,
+    SetFailureObserver = Utility.SetFailureObserver,
+}

@@ -17,12 +17,12 @@ local function Run(callback, first, second, third)
 end
 local function Failure(reason)
     state.failure, state.message = tostring(reason), tostring(reason)
-    if observer then Run(observer, state) end
+    if observer then Run(observer, BindingEditor.GetStatus()) end
     return false, reason
 end
 local function Summary()
     if service then
-        local current = service.GetState()
+        local current = service.GetStatus()
         state.pendingCount, state.conflictCount = current.changedCount, current.conflictCount
         state.dirty, state.preview = current.changedCount > 0, service.GetPreview()
     end
@@ -55,49 +55,30 @@ Notify = function()
         capture.label:SetText(state.command and (label .. " - press a key, middle or side mouse button anywhere. Escape clears; right-click cancels selection.") or "Click an action button to assign a key.")
     end
     if observer then
-        ok, failure = Run(observer, state)
+        ok, failure = Run(observer, BindingEditor.GetStatus())
         if not ok then return Failure(failure) end
     end
     return true
 end
 local function RefreshVisibility()
-    local engine = Bars.Core.Engine.GetState()
-    local editor = Bars.Modules.Editor
-    local layoutEditing = editor and editor.IsEditing and editor.IsEditing() or false
-    local firstFailure
-    for _, view in pairs(engine.views or {}) do
-        if view.SetEditing then
-            local ok, failure = Run(view.SetEditing, view, layoutEditing)
-            if not ok and not firstFailure then firstFailure = failure end
-        end
-    end
-    local special = Bars.Modules.SpecialBars
+    local editor = Bars.APIs.Editor
+    local editing = editor and editor.IsEditing and editor.IsEditing() or false
+    local ok, failure = Bars.APIs.Engine.SetViewsEditing(editing)
+    local special = Bars.APIs.SpecialBars
     if special and special.RefreshButtonVisibility then
-        local ok, failure = Run(special.RefreshButtonVisibility)
-        if not ok and not firstFailure then firstFailure = failure end
+        local accepted, reason = Run(special.RefreshButtonVisibility)
+        if not accepted and ok then ok, failure = false, reason end
     end
-    return firstFailure == nil, firstFailure
+    return ok, failure
 end
 local function CancelInput()
-    local firstFailure
-    local engine = Bars.Core.Engine.GetState()
-    for _, view in pairs(engine.views or {}) do
-        if view.CancelInput then
-            local ok, failure = Run(view.CancelInput, view)
-            if not ok and not firstFailure then firstFailure = failure end
-        end
+    local ok, failure = Bars.APIs.Engine.CancelViewInputs()
+    local special = Bars.APIs.SpecialBars
+    if special then
+        local accepted, reason = special.CancelViewInputs()
+        if not accepted and ok then ok, failure = false, reason end
     end
-    local special = Bars.Modules.SpecialBars
-    if special and special.GetView then
-        for id = 7, 8 do
-            local view = special.GetView(id)
-            if view and view.CancelInput then
-                local ok, failure = Run(view.CancelInput, view)
-                if not ok and not firstFailure then firstFailure = failure end
-            end
-        end
-    end
-    return firstFailure == nil, firstFailure
+    return ok, failure
 end
 function BindingEditor.GetDraftKey(command, nativeKey)
     if state.editing and service then
@@ -107,43 +88,17 @@ function BindingEditor.GetDraftKey(command, nativeKey)
     return nativeKey, nil, false
 end
 function BindingEditor.RefreshDraft(saved)
-    local firstFailure
-    local engine = Bars.Core.Engine.GetState()
-    for _, view in pairs(engine.views or {}) do
-        if view.RefreshBindingDraft then
-            local ok, reason = Run(view.RefreshBindingDraft, view, saved)
-            if not ok and not firstFailure then firstFailure = reason end
-        end
+    local ok, failure = Bars.APIs.Engine.RefreshViewBindings(saved)
+    local special = Bars.APIs.SpecialBars
+    if special then
+        local accepted, reason = special.RefreshViewBindings(saved)
+        if not accepted and ok then ok, failure = false, reason end
     end
-    local special = Bars.Modules.SpecialBars
-    if special and special.GetView then
-        for id = 7, 8 do
-            local view = special.GetView(id)
-            if view and view.RefreshBindingDraft then
-                local ok, reason = Run(view.RefreshBindingDraft, view, saved)
-                if not ok and not firstFailure then firstFailure = reason end
-            end
-        end
-    end
-    return firstFailure == nil, firstFailure
+    return ok, failure
 end
-local function SelectedFeedback(button, selected)
-    if not button then return true end
-    local firstFailure
-    button.bindingSelected = selected == true
-    if button.bar and button.bar.SetBindingSelected then
-        local ok, reason = Run(button.bar.SetBindingSelected, button.bar, button.index, selected)
-        if not ok then firstFailure = reason end
-    elseif button.pressFeedback then
-        local ok, reason = Run(selected and button.pressFeedback.Show or button.pressFeedback.Hide, button.pressFeedback)
-        if not ok then firstFailure = reason end
-    end
-    local callback = selected and button.LockHighlight or button.UnlockHighlight
-    if callback then
-        local ok, reason = Run(callback, button)
-        if not ok and not firstFailure then firstFailure = reason end
-    end
-    return firstFailure == nil, firstFailure
+local function SelectedFeedback(target, selected)
+    if not target then return true end
+    return Run(target.SetSelected, target, selected)
 end
 local function Deselect()
     if state.command then state.lastCommand = state.command end
@@ -192,15 +147,10 @@ function BindingEditor.CaptureMouseButton(name)
     end
     return true
 end
-local function SelectUnderMouse(view)
-    if not view then return false end
-    for index,button in ipairs(view.buttons or {}) do
-        if button:IsVisible() and MouseIsOver(button) then
-            BindingEditor.SelectButton(button,view.id,index)
-            return true
-        end
-    end
-    return false
+local function SelectUnderMouse(target)
+    if not target then return false end
+    BindingEditor.SelectButton(target, target.barId, target.index)
+    return true
 end
 local function DispatchMouse(name)
     if BindingEditor.CaptureMouseButton(name) then return end
@@ -211,11 +161,9 @@ local function DispatchMouse(name)
         for _,button in ipairs(controls or {}) do
             if button:IsVisible() and MouseIsOver(button) then button:Click();return end
         end
-        for _,view in pairs(Bars.Core.Engine.GetState().views or {}) do
-            if SelectUnderMouse(view) then return end
-        end
-        local special=Bars.Modules.SpecialBars
-        if special and (SelectUnderMouse(special.GetView(7)) or SelectUnderMouse(special.GetView(8))) then return end
+        if SelectUnderMouse(Bars.APIs.Engine.FindBindingTarget()) then return end
+        local special=Bars.APIs.SpecialBars
+        if special and (SelectUnderMouse(special.FindBindingTarget())) then return end
     elseif name~="RightButton" then return end
     local ok,reason=Deselect();if not ok then return Failure(reason) end
     state.message="Selection cleared. Click another action button."
@@ -267,7 +215,7 @@ end
 function BindingEditor.SetObserver(callback) observer = callback end
 function BindingEditor.IsEditing() return state.editing end
 BindingEditor.IsActive = BindingEditor.IsEditing
-function BindingEditor.GetState() return state end
+function BindingEditor.GetStatus() local snapshot = {}; for key, value in pairs(state) do snapshot[key] = value end; return snapshot end
 function BindingEditor.Begin(owner)
     if owner then windowOwner = owner end
     if state.editing then return true end
@@ -290,14 +238,15 @@ function BindingEditor.Begin(owner)
     return true
 end
 function BindingEditor.SetSelection(barId, index)
-    local view
+    local target
     if barId == 7 or barId == 8 then
-        local special = Bars.Modules.SpecialBars
-        view = special and special.GetView and special.GetView(barId)
-    else view = Bars.Core.Engine.GetState().views[barId] end
-    return Choose(barId, index, view and view.buttons and view.buttons[index])
+        local special = Bars.APIs.SpecialBars
+        target = special and special.GetBindingTarget(barId, index)
+    else target = Bars.APIs.Engine.GetBindingTarget(barId, index) end
+    return Choose(barId, index, target)
 end
 function BindingEditor.SelectButton(button, barId, index)
+    if button then button = button:GetBindingTarget() end
     if not state.editing or state.confirming then return false end
     if selectedButton == button and state.barId == barId and state.index == index then
         local ok, failure = Deselect()
@@ -362,7 +311,7 @@ local function ApplySave()
     return EndMode(true)
 end
 local function ConfirmSave()
-    if not state.editing or not state.reviewRevision or service.GetState().revision ~= state.reviewRevision then
+    if not state.editing or not state.reviewRevision or service.GetStatus().revision ~= state.reviewRevision then
         CaptureKeys(state.editing); return Failure("The preview changed. Review bindings again before saving.")
     end
     return ApplySave()
@@ -381,7 +330,7 @@ local function CreateConfirmation()
 end
 function BindingEditor.Save()
     if not state.editing or state.confirming then return false, "Binding editing is inactive or awaiting confirmation." end
-    local current = service.GetState()
+    local current = service.GetStatus()
     if current.conflictCount == 0 then return ApplySave() end
     if current.conflictCount > 8 then return Failure("Save a smaller batch: at most eight foreign key conflicts can be reviewed at once.") end
     local ok, failure = Run(CreateConfirmation)
@@ -399,3 +348,24 @@ function BindingEditor.Save()
     Notify()
     return true, "confirmation"
 end
+
+Bars.APIs = Bars.APIs or {}
+Bars.APIs.BindingEditor = {
+    GetDraftKey = BindingEditor.GetDraftKey,
+    RefreshDraft = BindingEditor.RefreshDraft,
+    CaptureMouseButton = BindingEditor.CaptureMouseButton,
+    SetControls = BindingEditor.SetControls,
+    SetObserver = BindingEditor.SetObserver,
+    IsEditing = BindingEditor.IsEditing,
+    Begin = BindingEditor.Begin,
+    SetSelection = BindingEditor.SetSelection,
+    SelectButton = BindingEditor.SelectButton,
+    StageKey = BindingEditor.StageKey,
+    ClearSelection = BindingEditor.ClearSelection,
+    Cancel = BindingEditor.Cancel,
+    Save = BindingEditor.Save,
+    GetStatus = BindingEditor.GetStatus,
+}
+
+local inspection = setmetatable({}, {__index = function(_, key) return state[key] end, __newindex = function() error("Binding inspection is read-only.") end})
+function BindingEditor.GetState() return inspection end

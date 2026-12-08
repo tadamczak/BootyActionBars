@@ -1,5 +1,5 @@
 local Bars = BootyActionBars
-local UI, Runtime, Utility = Bars.UI.ComponentsAPI, Bars.Core.Runtime, Bars.Services.UtilityLayout
+local UI, Utility = Bars.UI.ComponentsAPI, Bars.Services.UtilityLayout
 local Settings = {}
 Bars.Modules.UtilitySettings = Settings
 
@@ -9,15 +9,15 @@ function Settings.Create(parent, context)
     local function Complete(ok, failure, skipRefresh) return context.Complete(ok, failure, skipRefresh) end
     local function Available()
         local id = context.GetSelection()
-        return Runtime.IsAvailable() and (Runtime.GetMergeOwner(id) == id or not Runtime.GetUseGroupSettings(id))
+        return Bars.APIs.Lifecycle.IsAvailable() and (Bars.APIs.Layout.GetMergeOwner(id) == id or not Bars.APIs.Layout.GetUseGroupSettings(id))
     end
     local function Update(key, value)
         local id = context.GetSelection()
         if not Utility.ValidID(id) then return Complete(false, "Choose a listed utility bar.") end
-        local ok, failure = Runtime.SetUtilityPreference(id, key, value)
+        local ok, failure = Bars.APIs.Layout.SetUtilityPreference(id, key, value)
         return Complete(ok, failure, ok == true)
     end
-    local geometry = Bars.Modules.AppearanceSettings.Section(frame, "Appearance", {Complete = Complete})
+    local geometry = Bars.APIs.AppearanceSettings.Section(frame, "Appearance", {Complete = Complete})
     view.geometry = geometry
     local row = UI.CreateContainer(nil, frame); row:SetHeight(32)
     local shown = UI.Settings.CreateCheckbox(row, 0, 0, "Show bar", "shown", nil, {
@@ -41,29 +41,29 @@ function Settings.Create(parent, context)
         item.control, item.key, item.kind, item.babBaseHeight = slider, key, "slider", 44
         view.sliders[key] = slider
         do
-            Bars.Modules.BarSettings.ConfigureColumnSlider(slider, function(value) Update(key, value) end,
+            Bars.APIs.BarSettings.ConfigureColumnSlider(slider, function(value) Update(key, value) end,
                 function() return view.layout and view.layout[key] end)
         end
         table.insert(view.rows, item); table.insert(geometry.rows, item)
     end
-    local appearance = Bars.Modules.AppearanceSettings.Create(frame, {
+    local appearance = Bars.APIs.AppearanceSettings.Create(frame, {
         OnlyDecoration = true, ControlPrefix = "BootyActionBarsUtilityAppearance",
         GetSelection = context.GetSelection, GetLayout = function() return view.layout end,
-        SetPreference = function(key, value) return Runtime.SetUtilityPreference(context.GetSelection(), key, value) end,
+        SetPreference = function(key, value) return Bars.APIs.Layout.SetUtilityPreference(context.GetSelection(), key, value) end,
         IsAvailable = Available, Complete = Complete})
     view.appearance = appearance
     local reset = UI.CreateButton(frame, nil, "Reset layout", 112, 24); UI.StyleActionButton(reset)
-    reset:SetScript("OnClick", function() return Complete(Runtime.ResetUtilityLayout(context.GetSelection())) end)
+    reset:SetScript("OnClick", function() return Complete(Bars.APIs.Layout.ResetUtilityLayout(context.GetSelection())) end)
     UI.AttachTooltip(reset, "Reset utility layout", "Reset this utility bar's position, scale and appearance. Its visibility is preserved.")
     local status = UI.CreateComponentLabel(frame, "", "white"); status:SetJustifyH("LEFT"); status:SetJustifyV("TOP")
     view.reset, view.status = reset, status
     function view:Refresh()
         local id = context.GetSelection()
         if not Utility.ValidID(id) then self.layout = nil; frame:Hide(); return true end
-        local layout, failure = Runtime.GetUtilityLayout(id)
+        local layout, failure = Bars.APIs.Layout.GetUtilityLayout(id)
         self.layout, self.failure = layout, failure
         shown.label:SetText("Show " .. Utility.Name(id)); shown:SetChecked(layout and layout.shown and 1 or nil)
-        local primary, available = Runtime.GetMergeOwner(id), Available() and layout ~= nil
+        local primary, available = Bars.APIs.Layout.GetMergeOwner(id), Available() and layout ~= nil
         UI.Settings.SetCheckboxEnabled(shown, available and primary == id)
         UI.SetButtonEnabled(reset, available and primary == id)
         local grid = id == "bags" or id == "micro"
@@ -85,8 +85,8 @@ function Settings.Create(parent, context)
         frame:Show(); return layout ~= nil, failure
     end
     function view:Layout(width)
-        local top = Bars.Modules.AppearanceSettings.LayoutSection(geometry, frame, 0, width)
-        for _, section in ipairs(appearance.sections) do top = Bars.Modules.AppearanceSettings.LayoutSection(section, frame, top, width) end
+        local top = Bars.APIs.AppearanceSettings.LayoutSection(geometry, frame, 0, width)
+        for _, section in ipairs(appearance.sections) do top = Bars.APIs.AppearanceSettings.LayoutSection(section, frame, top, width) end
         reset:ClearAllPoints(); reset:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -top); reset:SetWidth(math.min(112, width))
         top = top + reset:GetHeight() + 8
         if status:IsShown() then
@@ -102,3 +102,8 @@ function Settings.Create(parent, context)
     function view:Hide() self:CancelPending(); frame:Hide() end
     frame:Hide(); return view
 end
+
+Bars.APIs = Bars.APIs or {}
+Bars.APIs.UtilitySettings = {
+    Create = Settings.Create,
+}

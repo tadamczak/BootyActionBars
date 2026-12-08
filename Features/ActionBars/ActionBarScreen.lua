@@ -38,21 +38,26 @@ function ActionBar.SetDragPreview(texture,cancel)
     elseif dragPreview then dragPreview.cancel=nil;dragPreview:SetScript("OnUpdate",nil);dragPreview:Hide() end
     return true
 end
-local Appearance = Bars.Modules.ButtonAppearance
+local Appearance = Bars.APIs.ButtonAppearance
 local function Countdown(method, first, second, third, fourth)
-    local owner = Bars.Modules.CooldownText
+    local owner = Bars.APIs.CooldownText
     if owner then
-        local ok, failure = owner[method](first, second, third, fourth)
+        local ok, failure
+        if method == "Attach" then
+            ok, failure = owner.Attach(first, first.bar:GetAppearanceTarget(), first.index)
+        elseif method == "ConfigureView" or method == "SetViewVisible" or method == "SuspendView" then
+            ok, failure = owner[method](first:GetAppearanceTarget(), second, third, fourth)
+        else ok, failure = owner[method](first, second, third, fourth) end
         if ok == false then error(failure or "Cooldown text update failed.") end
     end
     return true
 end
 local function BindingMode()
-    local editor = Bars.Modules.BindingEditor
+    local editor = Bars.APIs.BindingEditor
     return editor and editor.IsEditing and editor.IsEditing() or false
 end
 local function LayoutMode()
-    local editor = Bars.Modules.Editor
+    local editor = Bars.APIs.Editor
     return editor and editor.IsEditing and editor.IsEditing() or false
 end
 local UpdateEmpty
@@ -160,7 +165,7 @@ local function BindingLabel(button, force, saved)
     if saved and button.draftActive then button.bindingKey = button.draftPrimary end
     local editing = BindingMode()
     local first, second, known = button.bindingKey, nil, false
-    if editing and Bars.Modules.BindingEditor.GetDraftKey then first, second, known = Bars.Modules.BindingEditor.GetDraftKey(button.bindingCommand, first) end
+    if editing and Bars.APIs.BindingEditor.GetDraftKey then first, second, known = Bars.APIs.BindingEditor.GetDraftKey(button.bindingCommand, first) end
     local shown = editing or button.bar.showHotkeys
     if not shown and not button.bindingLabelAssign then
         if force or button.bindingLabelShown ~= false then button.hotkey:Hide(); button.bindingLabelShown = false end
@@ -201,7 +206,7 @@ local function Click()
     if BindingMode() then
         Appearance.SetChecked(this,this.rendered.checked)
         this.mousePressed, this.mouseHeld = false, false
-        if not Bars.Modules.BindingEditor.CaptureMouseButton(arg1) then Bars.Modules.BindingEditor.SelectButton(this, this.bar.id, this.index) end
+        if not Bars.APIs.BindingEditor.CaptureMouseButton(arg1) then Bars.APIs.BindingEditor.SelectButton(this, this.bar.id, this.index) end
         return
     end
     if arg1 ~= "LeftButton" and arg1 ~= "RightButton" then return end
@@ -340,6 +345,12 @@ function ActionBar.Create(callbacks, barId)
     view.mergeHost, view.mergeOrdinal, view.mergeLayoutButtons = view, 0, {}
     view.layoutButtons = view.buttons
     frame.bar = view
+    view.appearanceTarget = Appearance.CreateTarget({id = view.id, frame = frame, buttons = view.buttons,
+        getLayoutButtons = function() return view.layoutButtons or view.buttons end,
+        isMergedChild = function() return view.mergeHost ~= nil and view.mergeHost ~= view end,
+        getTitle = function() return view.title end,
+        getVisibleCount = function() return view.count or table.getn(view.buttons) end})
+    function view:GetAppearanceTarget() return self.appearanceTarget end
     -- Native position APIs require a movable/resizable frame even while the
     -- editor is locked. Only the editor handle owns drag scripts.
     frame:SetMovable(true)
@@ -365,7 +376,7 @@ function ActionBar.Create(callbacks, barId)
         button.icon = UI.CreateTexture(button, name .. "Icon", "ARTWORK")
         button.icon:SetPoint("TOPLEFT", button, "TOPLEFT", 4, -4)
         button.icon:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -4, 4)
-        Appearance.InitializeButton(button)
+        Appearance.InitializeButton(button, view:GetAppearanceTarget())
         button.pressFeedback = UI.CreateNativeActionButtonFeedback(button, "pressed")
         button.cooldown = UI.CreateModel(name .. "Cooldown", button, "CooldownFrameTemplate")
         button.cooldown:SetAllPoints(button.icon); button.cooldown:Hide()
@@ -391,9 +402,9 @@ function ActionBar.Create(callbacks, barId)
     end
     frame:SetScript("OnHide", Hide); frame:SetScript("OnShow", Show)
     function view:Show()
-        local editor = Bars.Modules.Editor
+        local editor = Bars.APIs.Editor
         if editor then
-            local ok, failure = editor.ApplyView(self, true)
+            local ok, failure = editor.ApplyView(self:GetLayoutSurface(), true)
             if not ok then return false, failure end
         end
         self.frame:Show()
@@ -430,13 +441,13 @@ function ActionBar.Create(callbacks, barId)
             local restored, reason = RestoreFrame(self.frame, self.mergeRollback)
             local titleOK, titleReason = pcall(MergeTitle, self, self.mergeRollback.titleShown)
             if not titleOK and restored then restored, reason = false, tostring(titleReason) end
-            self.mergeRepairPending, self.layoutDrawing, self.displayReady = not restored, nil, false
+            self.mergeRepairPending, self.displayReady = not restored, false; if self.layoutSurface then self.layoutSurface:InvalidateDrawing() end
             this, event, arg1 = oldThis, oldEvent, oldArg
             return false, tostring(failure) .. (not restored and " Restoration: " .. tostring(reason) or "")
         end
         this, event, arg1 = oldThis, oldEvent, oldArg
         self.mergeHost, self.mergeOrdinal, self.mergeSignature = host, ordinal, signature
-        self.mergeRepairPending, self.layoutDrawing, self.displayReady = nil, nil, false
+        self.mergeRepairPending, self.displayReady = nil, false; if self.layoutSurface then self.layoutSurface:InvalidateDrawing() end
         if host == self then
             self.mergeOriginal = nil
             self.mergeViews = table.getn(members) > 1 and members or nil
@@ -474,7 +485,7 @@ function ActionBar.Create(callbacks, barId)
         return true
     end
     function view:SetOwnDisplay(value, repair)
-        Appearance.ApplyView(self, value, repair)
+        self.appearanceTarget:Apply(value, repair)
         Countdown("ConfigureView", self, value)
         local rebuild = repair == true or not self.displayReady
         local caption = value.showTitle and self.mergeHost == self
@@ -662,6 +673,44 @@ function ActionBar.Create(callbacks, barId)
             if data.hasAction then Tooltip(button) else LeaveTooltip(button) end
         end
     end
+    view.layoutSurface = Bars.APIs.BarSurface.Create({id = view.id, frame = frame,
+        isDisplayReady = function() return view.displayReady ~= false end,
+        isPreview = function() return view.editPreview == true end,
+        setGrid = function(value) return view:SetGrid(value) end,
+        setDisplay = function(value, repair) return view:SetDisplay(value, repair) end,
+        cancelInput = function(skip, preserveHover) return view:CancelInput(skip, preserveHover) end,
+        setEditing = function(value) return view:SetEditing(value) end,
+        getDecoration = function() return view.appearanceTarget:GetGroup() end,
+        setDecoration = function(value) return view.appearanceTarget:SetGroup(value) end,
+        getLevel = function()
+            local level = frame:GetFrameLevel()
+            for _, button in ipairs(view.layoutButtons or view.buttons) do
+                level = math.max(level, button:GetFrameLevel(), button.cooldown and button.cooldown:GetFrameLevel() or 0, button.cooldownTextHolder and button.cooldownTextHolder:GetFrameLevel() or 0)
+            end
+            return level
+        end,
+    })
+    function view:GetLayoutSurface() return self.layoutSurface end
+    for index, button in ipairs(view.buttons) do
+        local targetButton, targetIndex = button, index
+        local target = Bars.APIs.BindingTarget.Create({barId = view.id, index = index, frame = button,
+            setSelected = function(selected)
+                targetButton.bindingSelected = selected == true
+                local ok, failure = view:SetBindingSelected(targetIndex, selected)
+                return ok, failure
+            end})
+        function button:GetBindingTarget() return target end
+    end
+    function view:GetBindingTarget(index) local button = self.buttons[index]; return button and button:GetBindingTarget() end
+    function view:FindBindingTarget()
+        for index = 1, table.getn(self.buttons) do local target = self:GetBindingTarget(index); if target:IsUnderMouse() then return target end end
+    end
     pooled[barId] = view
     return view
 end
+
+Bars.APIs = Bars.APIs or {}
+Bars.APIs.ActionBar = {
+    SetDragPreview = ActionBar.SetDragPreview,
+    Create = ActionBar.Create,
+}

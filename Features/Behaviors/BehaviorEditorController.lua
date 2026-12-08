@@ -95,8 +95,9 @@ end
 local function Failure(first, label, detail)
     return tostring(first) .. " " .. label .. ": " .. tostring(detail)
 end
+local function ReadRequested(engine) return engine.IsRequested() and 1 or 0 end
 local function Restore(before, requested, previousEnabled, firstFailure)
-    local engine = Bars.Core.Engine
+    local engine = Bars.APIs.Engine
     local restored, latest = false, nil
     for pass = 1, 2 do
         latest = BootyActionBarsDB
@@ -119,12 +120,12 @@ local function Restore(before, requested, previousEnabled, firstFailure)
     end
     local wanted = requested
     if latest ~= before.owner or latest.trialBarEnabled ~= previousEnabled then wanted = latest.trialBarEnabled == true end
-    local currentOK, current = Run(engine.GetState)
+    local currentOK, current = Run(ReadRequested, engine)
     if not currentOK then return false, Failure(firstFailure, "Activity restoration", current) end
-    if wanted and not current.requested then
+    if wanted and current == 0 then
         local active, activeFailure = Run(engine.Enable)
         if not active then firstFailure = Failure(firstFailure, "Activity restoration", activeFailure) end
-    elseif not wanted and current.requested then
+    elseif not wanted and current ~= 0 then
         local stopped, stopFailure = Run(engine.Disable)
         if not stopped then firstFailure = Failure(firstFailure, "Cleanup", stopFailure) end
     end
@@ -134,10 +135,10 @@ local function Commit(store, candidate)
     local before, failure = Snapshot(store)
     if not before then return false, failure end
     if Behavior.Equal(candidate, before.values) then return true end
-    local engine = Bars.Core.Engine
-    if not engine or type(engine.ConfigureBehaviors) ~= "function" or type(engine.GetState) ~= "function"
+    local engine = Bars.APIs.Engine
+    if not engine or type(engine.ConfigureBehaviors) ~= "function" or type(engine.IsRequested) ~= "function"
         or type(engine.Enable) ~= "function" or type(engine.Disable) ~= "function" then return false, "The action bar behavior engine is unavailable." end
-    local requested, enabled = engine.GetState().requested == true, store.trialBarEnabled
+    local requested, enabled = engine.IsRequested() == true, store.trialBarEnabled
     local staged = Behavior.Copy(candidate)
     local ok, reason = Run(engine.ConfigureBehaviors, candidate)
     if ok then ok, reason = Owned(before) end
@@ -182,3 +183,15 @@ end
 function Editor.Update(id, index, rule, token) return Mutation(Update, id, index, rule, token) end
 function Editor.Remove(id, index, token) return Mutation(Remove, id, index, token) end
 function Editor.Move(id, index, destination, token) return Mutation(Move, id, index, destination, token) end
+
+Bars.APIs = Bars.APIs or {}
+Bars.APIs.BehaviorEditor = {
+    Configure = Editor.Configure,
+    ValidateCapture = Editor.ValidateCapture,
+    GetRules = Editor.GetRules,
+    Capture = Editor.Capture,
+    ReadCatalog = Editor.ReadCatalog,
+    Update = Editor.Update,
+    Remove = Editor.Remove,
+    Move = Editor.Move,
+}

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-dev.67 — 2026-12-08
+
+- Complete feature ownership with independent controller state, explicit APIs and owner-provided layout, rendering and keybinding ports. Preserve action slots, saved profiles, commands and native restoration.
+
 ## 0.1.0-dev.66 — 2026-12-08
 
 - Organize action bars, pet/forms, native UI ownership, keybindings, layout and appearance into feature-owned controllers and services without changing saved layouts or controls.
