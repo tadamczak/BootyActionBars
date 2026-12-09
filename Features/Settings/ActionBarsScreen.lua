@@ -10,7 +10,7 @@ function Overview.Create(parent, host)
     heading:SetJustifyH("LEFT"); heading:SetPoint("LEFT", header, "LEFT", 12, 0); heading:SetHeight(24)
     local navigation = UI.CreateContainer(nil,frame)
     local body = UI.CreateContainer(nil, frame)
-    local view = {frame = frame, panels = {}, tabs = {}, tabRow = {}, activeTab = "general", header = header, heading = heading, navigation = navigation}
+    local view = {frame = frame, panels = {}, tabs = {}, activeTab = "general", header = header, heading = heading, navigation = navigation}
     function view.Complete(ok, failure, skipRefresh)
         if not ok and failure then host.Print(failure) end
         if not skipRefresh then view:Refresh() end
@@ -109,7 +109,7 @@ function Overview.Create(parent, host)
     end
     function view:Show()
         if not Bars.APIs.Lifecycle.IsAvailable() then return false end
-        frame:Show(); self:SelectTab(self.activeTab); return true
+        frame:Show(); Panel(self.activeTab):Show(); self:OnResize(); return true
     end
     local function ClosePanels()
         local ok,reason=EndEditors();if not ok then return false,reason end
@@ -129,7 +129,7 @@ function Overview.Create(parent, host)
         local ok,closed,reason=pcall(ClosePanels)
         if not ok or closed==false then frame:Show();error(ok and reason or closed,0) end
     end)
-    frame:SetScript("OnShow", function() view:SelectTab(view.activeTab) end)
+    frame:SetScript("OnShow", function() Panel(view.activeTab):Show(); view:OnResize() end)
     if Bars.APIs.BindingEditor then Bars.APIs.BindingEditor.SetObserver(function()
         local ok, failure = Bars.APIs.Layout.RestoreLayoutUnlock()
         if not ok and failure then host.Print(failure) end

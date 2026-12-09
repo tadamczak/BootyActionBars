@@ -106,21 +106,9 @@ function Appearance.LayoutRow(row, parent, x, y, width)
     return height
 end
 
-local sectionIcons = {Geometry = "settings", Appearance = "settings", Decoration = "groups", ["Labels and slots"] = "list",
-    ["Range colors"] = "health", Hover = "settings", ["Button appearance"] = "settings", Click = "settings", Cooldown = "analyze", Behaviors = "list", Text = "list"}
 local controlKinds = {"check", "choice", "color", "slider"}
-function Appearance.StyleAccordion(control)
-    if control.indicator then return end -- Shared Settings sections have no ornamental rule.
-    -- Preserve the project ornament at its native vertical resolution: halving
-    -- the16px asset mixes its gold stroke with the neighbouring dark shadow.
-    local refresh = control.RefreshRule
-    control.RefreshRule = function(self)
-        if refresh then refresh(self) end
-        self.rule:SetHeight(16); self.rule:SetAlpha(1); UI.SetTextureTint(self.rule, 1,1,1,1)
-        if self.ruleCap then self.ruleCap:SetAlpha(1); UI.SetTextureTint(self.ruleCap, 1,1,1,1) end
-    end
-    control:RefreshRule()
-end
+-- Retained public port; Settings section appearance is owned by BootyLib.
+function Appearance.StyleAccordion(control) end
 local function MeasureBlock(block)
     local width = 1
     for _, row in ipairs(block.rows) do if row:IsShown() then width = math.max(width,Appearance.MeasureRow(row)) end end

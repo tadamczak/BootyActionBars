@@ -19,12 +19,6 @@ local function Name(id)
     return id == "layout" and "Layout" or id == "global" and "Global Settings"
         or IsUtility(id) and Utility.Name(id) or Config.Name(id)
 end
-local function SelectListedBar()
-    local view = this.barSettingsView
-    local ok, failure = view:Select(this.barSelectionId)
-    if not ok then view.Complete(ok, failure, true) end
-    return ok, failure
-end
 function BarSettings.ConfigureColumnSlider(slider, apply, read)
     slider:SetScript("OnMouseDown", function() this.babDragging = true end)
     slider:SetScript("OnMouseUp", function()
@@ -43,7 +37,7 @@ function BarSettings.Create(parent, host, owner)
     local frame = UI.CreateContainer(nil, parent); frame:SetAllPoints(parent); frame.bootyTextSizeDelta = -2
     local right = UI.CreateContainer(nil, frame)
     local canvas = UI.CreateResponsiveCanvas(right, "BootyActionBarsBarSettingsScroll")
-    local view = {frame = frame, canvas = canvas, selected = "layout", selectedBar = 2, buttons = {}, sliders = {}, checks = {}, rows = {}, sections = {}}
+    local view = {frame = frame, canvas = canvas, selected = "layout", selectedBar = 2, sliders = {}, checks = {}, rows = {}, sections = {}}
     local title = UI.CreateHeading(canvas, "Layout", 2, "gold")
     local description = UI.CreateComponentLabel(canvas, "", "white"); description:SetJustifyH("LEFT"); description:SetJustifyV("TOP")
     local tools, settings = UI.CreateContainer(nil, canvas), UI.CreateContainer(nil, canvas)
@@ -385,7 +379,7 @@ function BarSettings.Create(parent, host, owner)
         if not closed then ok, failure = false, failure and failure .. "; " .. tostring(reason) or reason end
         if not ok then error(failure) end
     end)
-    view.barButtons, view.showBarCheckbox, view.useGlobalCheckbox = view.buttons, show, useGlobal
+    view.showBarCheckbox, view.useGlobalCheckbox = show, useGlobal
     view.editCheckbox, view.showGridCheckbox, view.showAnchorsCheckbox = unlock, grid, anchors
     view.scaleSlider, view.columnsSlider, view.spacingSlider = view.sliders.scalePct, view.sliders.columns, view.sliders.spacing
     view.titleCheckbox, view.hotkeysCheckbox, view.countsCheckbox = view.checks.showTitle, view.checks.showHotkeys, view.checks.showCounts
