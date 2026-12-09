@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-dev.70 — 2026-12-09
+
+- Isolate ordinary action-bar slot data from screen input and rendering state through an explicit view API; preserve action, binding and profiler behavior.
+
 ## 0.1.0-dev.69 — 2026-12-09
 
 - Copy raw diagnostic data without invoking source iteration callbacks, including on modern Lua adapters.

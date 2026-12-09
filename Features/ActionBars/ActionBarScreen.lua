@@ -2,7 +2,7 @@ local Bars = BootyActionBars
 local UI = Bars.UI.ComponentsAPI
 local ActionBar = {}
 Bars.Modules.ActionBar = ActionBar
-local pooled = {}
+local pooled, screenViews = {}, {}
 local dragPreview
 local function DragPosition()
     local x,y=GetCursorPosition();local scale=UIParent:GetEffectiveScale()
@@ -394,7 +394,7 @@ function ActionBar.Create(callbacks, barId)
         button.nameLabel:SetPoint("BOTTOM", button, "BOTTOM", 0, 2)
         button.nameLabel:SetWidth(32); button.nameLabel:SetHeight(12); button.nameLabel:Hide()
         Appearance.ConfigureButton(button, {cooldown = button.cooldown, hotkey = button.hotkey, count = button.count, nameLabel = button.nameLabel, pressFeedback = button.pressFeedback})
-        button.rendered, button.read, button.pressed, button.mousePressed = {}, {}, false, false
+        button.rendered, button.pressed, button.mousePressed = {}, false, false
         button.mouseHeld = false
         button:RegisterForClicks("LeftButtonUp", "RightButtonUp", "MiddleButtonUp", "Button4Up", "Button5Up")
         button:RegisterForDrag("LeftButton")
@@ -417,6 +417,7 @@ function ActionBar.Create(callbacks, barId)
     end
     function view:SetPage(page, offset, matched)
         self.page, self.offset, self.behaviorMatched = page, offset, matched
+        for index, button in ipairs(self.buttons) do button.action = offset + index end
         UpdateCaption(self)
     end
     function view:SetMergeGroup(host, ordinal, members)
@@ -709,8 +710,66 @@ function ActionBar.Create(callbacks, barId)
     function view:FindBindingTarget()
         for index = 1, table.getn(self.buttons) do local target = self:GetBindingTarget(index); if target:IsUnderMouse() then return target end end
     end
-    pooled[barId] = view
-    return view
+    -- Only this screen package resolves ports to its pooled UI representation.
+    -- Controllers retain their own slot mapping/read buffers and receive no UI arrays.
+    local api = {id = view.id}
+    function api:IsVisible() return frame:IsVisible() end
+    function api:IsInputVisible(index) local button = view.buttons[index]; return button ~= nil and button.emptyHidden ~= true end
+    function api:IsPressed(index) local button = view.buttons[index]; return button ~= nil and button.pressed == true end
+    function api:FindDropIndex()
+        for index, button in ipairs(view.buttons) do if button:IsVisible() and MouseIsOver(button) then return index end end
+    end
+    -- These resource loans are limited to the single update driver and public
+    -- profiler's native Model instrumentation. Neither exposes input/cache state.
+    function api:GetUpdateFrame() return frame end
+    function api:GetCooldownModel(index) local button = view.buttons[index]; return button and button.cooldown end
+    function api:HideFrame() return frame:Hide() end
+    -- WoW 1.12 action/macro hooks require this to name the real button. Keep
+    -- that legacy context scoped and restore it even after a failing hook.
+    function api:WithButtonContext(index, callback, first, second, third, fourth)
+        local previousThis, previousEvent, previousArg = this, event, arg1
+        this = view.buttons[index]
+        local ran, result, reason = pcall(callback, first, second, third, fourth)
+        this, event, arg1 = previousThis, previousEvent, previousArg
+        return ran, result, reason
+    end
+    function api:ClearMapping() view.offset, view.page, view.behaviorMatched = nil, nil, nil end
+    function api:SetMergeGroup(host, ordinal, members)
+        local primary = view
+        if host ~= nil then primary = screenViews[host] end
+        if not primary then return false, "Invalid merged action bar port." end
+        local sources
+        if primary == view then
+            if members then
+                sources = view.mergeSources or {}; view.mergeSources = sources
+                for _, member in ipairs(members) do
+                    if not screenViews[member] then return false, "Invalid merged source port." end
+                end
+                for index, member in ipairs(members) do sources[index] = screenViews[member] end
+                for index = table.getn(members) + 1, table.getn(sources) do sources[index] = nil end
+            end
+        end
+        return view:SetMergeGroup(primary, ordinal, sources)
+    end
+    function api:Show() return view:Show() end
+    function api:Hide() return view:Hide() end
+    function api:Suspend(value) return view:Suspend(value) end
+    function api:CancelInput(first, second) return view:CancelInput(first, second) end
+    function api:SetPage(first, second, third) return view:SetPage(first, second, third) end
+    function api:SetGrid(value) return view:SetGrid(value) end
+    function api:SetDisplay(first, second) return view:SetDisplay(first, second) end
+    function api:SetEditing(value) return view:SetEditing(value) end
+    function api:SetCursorGrid(value) return view:SetCursorGrid(value) end
+    function api:SetPressed(first, second) return view:SetPressed(first, second) end
+    function api:SetBindingSelected(first, second) return view:SetBindingSelected(first, second) end
+    function api:RefreshBindingDraft(value) return view:RefreshBindingDraft(value) end
+    function api:Binding(first, second) return view:Binding(first, second) end
+    function api:Render(first, second, third, fourth) return view:Render(first, second, third, fourth) end
+    function api:GetLayoutSurface() return view:GetLayoutSurface() end
+    function api:GetBindingTarget(index) return view:GetBindingTarget(index) end
+    function api:FindBindingTarget() return view:FindBindingTarget() end
+    screenViews[api], pooled[barId] = view, api
+    return api
 end
 
 Bars.APIs = Bars.APIs or {}

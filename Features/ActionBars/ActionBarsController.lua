@@ -2,7 +2,7 @@ local Bars = BootyActionBars
 local Config = Bars.Services.BarConfig
 local Engine = {}
 Bars.Core.Engine = Engine
-local state = {active = false, requested = false, subscribed = false, views = {}, customBars = {},
+local state = {active = false, requested = false, subscribed = false, views = {}, actions = {}, customBars = {},
     customActive = {}, customRevision = 0, customConfiguredCount = 0, customActiveCount = 0, macroDirty = {},
     mainShown = true, mainActive = false, mainFollowing = true, mappingOffsets = {}, mappingPages = {}, mappingMatches = {},
     mappingChanged = {}, mappingCaptions = {}, behaviorLive = {}, mergeOwners = {}, mergeCounts = {},
@@ -102,26 +102,25 @@ local function ProtectedCall(callback, owner, second)
 end
 local function Context(view, index, callback, first, second, third, fourth)
     local previousThis, previousEvent, previousArg = this, event, arg1
-    this = view.buttons[index]
-    local ok, result, reason = pcall(callback, first, second, third, fourth)
+    local ok, result, reason = view:WithButtonContext(index, callback, first, second, third, fourth)
     this, event, arg1 = previousThis, previousEvent, previousArg
     if not ok then Report(result); return false, result end
     return result, reason
 end
 local function ReadAndRender(view, index, category, force)
-    local button = view.buttons[index]
-    local nativeEvent, nativeArg = event, arg1
+    local slot = state.actions[view.id].slots[index]
+    local nativeThis, nativeEvent, nativeArg = this, event, arg1
     local result, reason
-    if category == "ReadRange" then result, reason = state.rangeService.Read(button.action, button.read, true, true)
-    else result, reason = state.service[category](button.action, button.read) end
+    if category == "ReadRange" then result, reason = state.rangeService.Read(slot.action, slot.read, true, true)
+    else result, reason = state.service[category](slot.action, slot.read) end
     if not result then return false, reason end
-    this, event, arg1 = button, nativeEvent, nativeArg
+    this, event, arg1 = nativeThis, nativeEvent, nativeArg
     if category == "Read" and state.rangeService then
-        result, reason = state.rangeService.Read(button.action, button.read)
+        result, reason = state.rangeService.Read(slot.action, slot.read)
         if not result then return false, reason end
     end
-    this, event, arg1 = button, nativeEvent, nativeArg
-    view:Render(index, button.read, force, category == "ReadRange")
+    this, event, arg1 = nativeThis, nativeEvent, nativeArg
+    view:Render(index, slot.read, force, category == "ReadRange")
     return true
 end
 local function Refresh(view, index, category, force)
@@ -153,7 +152,7 @@ local function RefreshSlot(slot)
     for _,barId in ipairs(Config.OrdinaryIDs) do
         if IsActive(barId) then
             local view=state.views[barId]
-            local index=view.offset and slot-view.offset
+            local index=state.actions[view.id].offset and slot - state.actions[view.id].offset
             if Valid(index) then
                 local ok,reason=Refresh(view,index,"Read")
                 if not ok then return false,reason end
@@ -194,7 +193,7 @@ local function RangeUpdate(elapsed)
         if IsActive(barId) then
             local view = state.views[barId]
             for index = 1, 12 do
-                if view.buttons[index].read.hasRange then
+                if state.actions[barId].slots[index].read.hasRange then
                     local ok, failure = Refresh(view, index, "ReadRange")
                     if not ok then Engine.Disable(); Report(failure); return end
                 end
@@ -220,7 +219,7 @@ SyncWorker = function()
         state.cooldownElapsed = 0
         return StopWorker()
     end
-    local frame = state.mainActive and state.view.frame or state.driver
+    local frame = state.mainActive and state.view:GetUpdateFrame() or state.driver
     if not frame then return false, "The action bar update driver is unavailable." end
     if not state.workerTracking or state.workerFrame ~= frame then
         local ok, failure = StopWorker()
@@ -267,7 +266,7 @@ SyncRange = function()
     for _, barId in ipairs(Config.OrdinaryIDs) do
         if IsActive(barId) then
             for index = 1, 12 do
-                if state.views[barId].buttons[index].read.hasRange then candidates = true; break end
+                if state.actions[barId].slots[index].read.hasRange then candidates = true; break end
             end
         end
         if candidates then break end
@@ -323,11 +322,17 @@ function Engine.ConfigureMainFollowing(enabled)
     end
     return true
 end
+local function ClearMapping(view)
+    local model = state.actions[view.id]
+    model.offset, model.page, model.behaviorMatched = nil, nil, nil
+    view:ClearMapping()
+end
 local function SetMapping(view, offset, page, matched)
-    for index = 1, 12 do view.buttons[index].action = offset + index end
+    local model = state.actions[view.id]
+    for index = 1, 12 do model.slots[index].action = offset + index end
     local ok, failure = view:SetPage(page, offset, matched)
     if ok == false then return false, failure or "The action bar source could not be displayed." end
-    view.offset, view.page, view.behaviorMatched = offset, page, matched
+    model.offset, model.page, model.behaviorMatched = offset, page, matched
     if view.id == 1 or view == state.view then state.actionOffset, state.page = offset, page end
     return true
 end
@@ -348,8 +353,8 @@ local function ReadMappings(name, refreshAll)
             local offset, page, matched = ResolveMapping(barId)
             if offset == nil then return false, page end
             state.mappingOffsets[barId], state.mappingPages[barId], state.mappingMatches[barId] = offset, page, matched
-            state.mappingChanged[barId] = view.offset ~= offset
-            state.mappingCaptions[barId] = view.page ~= page or view.behaviorMatched ~= matched
+            state.mappingChanged[barId] = state.actions[barId].offset ~= offset
+            state.mappingCaptions[barId] = state.actions[barId].page ~= page or state.actions[barId].behaviorMatched ~= matched
             if state.mappingChanged[barId] then anyChanged = true end
         end
     end
@@ -357,7 +362,7 @@ local function ReadMappings(name, refreshAll)
     for _, barId in ipairs(Config.OrdinaryIDs) do
         if state.mappingChanged[barId] then
             local view = state.views[barId]
-            view.offset, view.page, view.behaviorMatched = nil, nil, nil
+            ClearMapping(view)
             if barId == 1 then state.actionOffset, state.page = nil, nil end
             ok, changed = view:Suspend(true)
             if ok == false then return false, changed or "The old action source could not be suspended." end
@@ -393,7 +398,7 @@ UpdateMappings = function(name, refreshAll)
         for _, barId in ipairs(Config.OrdinaryIDs) do
             if state.mappingChanged[barId] or state.mappingCaptions[barId] then
                 local view = state.views[barId]
-                if view then view.offset, view.page, view.behaviorMatched = nil, nil, nil end
+                if view then ClearMapping(view) end
                 if barId == 1 then state.actionOffset, state.page = nil, nil end
             end
         end
@@ -405,12 +410,12 @@ UpdateMappings = function(name, refreshAll)
     return ok, result
 end
 local function Binding(view, index, barId)
-    local previousEvent, previousArg = event, arg1
+    local previousThis, previousEvent, previousArg = this, event, arg1
     local key
     if barId == 1 then key = state.service.GetBindingKeys(index)
     else key = state.service.GetBindingKeys(index, barId) end
     -- A client hook may change legacy globals before formatting the label.
-    this, event, arg1 = view.buttons[index], previousEvent, previousArg
+    this, event, arg1 = previousThis, previousEvent, previousArg
     view:Binding(index, key)
     return true
 end
@@ -478,10 +483,10 @@ local function HideView(view)
         if not ok then firstFailure = failure end
     end
     local ok, failure = ProtectedCall(view.Hide, view)
-    if not ok and view.frame and type(view.frame.Hide) == "function" then
+    if not ok and view.HideFrame then
         -- Even a broken suspension must not leave native child animations
         -- visible. Preserve the first failure after attempting the parent.
-        ProtectedCall(view.frame.Hide, view.frame)
+        ProtectedCall(view.HideFrame, view)
     end
     return firstFailure == nil and ok, firstFailure or failure
 end
@@ -589,6 +594,11 @@ local function CreateView(barId)
         state.creationFailure = tostring(view)
         return nil, state.creationFailure
     end
+    local model = state.actions[barId]
+    if not model then
+        model = {slots = {}}; state.actions[barId] = model
+        for index = 1, 12 do model.slots[index] = {action = Config.Offset(barId) + index, read = {}} end
+    end
     state.views[barId] = view
     if barId == 1 then state.view = view end
     return view
@@ -683,7 +693,7 @@ SyncMain = function()
     end
     local view, failure = CreateView(1)
     if not view then return false, failure end
-    if state.mainActive and view.frame:IsVisible() then return true end
+    if state.mainActive and view:IsVisible() then return true end
     local ok, reason = ProtectedCall(view.Suspend, view)
     if ok then ok, reason = ProtectedCall(PrepareDisplay, view) end
     if not ok then return false, reason end
@@ -691,7 +701,7 @@ SyncMain = function()
     ok, reason = ProtectedCall(view.Show, view)
     state.showingMain = nil
     if not ok then return false, reason end
-    if not view.frame:IsVisible() then state.mainActive = false; return true end
+    if not view:IsVisible() then state.mainActive = false; return true end
     state.mainActive = true
     ok, reason = UpdateMappings()
     if ok and not reason then ok, reason = RefreshView(view, "Read", true) end
@@ -716,10 +726,10 @@ local function ActivateCustom(barId, revise)
     local prepared, prepareFailure = ProtectedCall(PrepareDisplay, view)
     if not prepared then return false, prepareFailure end
     local previousThis, previousEvent, previousArg = this, event, arg1
-    view.offset, view.page, view.behaviorMatched = nil, nil, nil
+    ClearMapping(view)
     local ran, ok, reason = pcall(SetMapping, view, offset, page, matched)
     this, event, arg1 = previousThis, previousEvent, previousArg
-    if not ran or not ok then view.offset, view.page, view.behaviorMatched = nil, nil, nil end
+    if not ran or not ok then ClearMapping(view) end
     if not ran then return false, ok end
     if not ok then return false, reason end
     ok, reason = RefreshView(view, "Read", true)
@@ -729,7 +739,7 @@ local function ActivateCustom(barId, revise)
     SetCustomActive(barId, true, revise)
     ok, reason = ProtectedCall(view.Show, view)
     if not ok then return false, reason end
-    if not view.frame:IsVisible() then
+    if not view:IsVisible() then
         SetCustomActive(barId, false, revise)
         local suspended, failure = ProtectedCall(view.Suspend, view)
         if not suspended then return false, failure end
@@ -756,7 +766,7 @@ local function RefreshSlot(slot)
     for _, barId in ipairs(Config.OrdinaryIDs) do
         if IsActive(barId) then
             local view = state.views[barId]
-            local index = view.offset and slot - view.offset
+            local index = state.actions[view.id].offset and slot - state.actions[view.id].offset
             if Valid(index) then
                 local ok, failure = Refresh(view, index, "Read")
                 if not ok then return false, failure end
@@ -1105,29 +1115,29 @@ local function InputView(barId, index)
     if editor and editor.IsEditing() then return nil end
     if not ValidBar(barId) or not Valid(index) or not IsActive(barId) then return nil end
     local view = state.views[barId]
-    if view and view.buttons[index].emptyHidden == true then return nil end
+    if view and not view:IsInputVisible(index) then return nil end
     return view
 end
+local function TooltipAction(callback, action) return callback(action, this) end
 function Engine.Tooltip(index, barId)
     local view = InputView(barId or 1, index)
     if not view then return false end
-    if state.service.Tooltip then return Context(view, index, state.service.Tooltip, view.buttons[index].action, view.buttons[index]) end
+    if state.service.Tooltip then return Context(view, index, TooltipAction, state.service.Tooltip, state.actions[view.id].slots[index].action) end
     return false
 end
 function Engine.LeaveTooltip(index, barId)
     local view = state.views[barId or 1]
     if not view or not Valid(index) or not state.service then return false end
-    if state.service.LeaveTooltip then return Context(view, index, state.service.LeaveTooltip, view.buttons[index].action, view.buttons[index]) end
+    if state.service.LeaveTooltip then return Context(view, index, TooltipAction, state.service.LeaveTooltip, state.actions[view.id].slots[index].action) end
     return false
 end
 local function UseButton(barId, index, keyState)
     local view = InputView(barId, index)
     if not view then return false end
-    local button = view.buttons[index]
     if keyState == "down" then view:SetPressed(index, true); return true end
-    if keyState ~= "up" or not button.pressed then return false end
+    if keyState ~= "up" or not view:IsPressed(index) then return false end
     view:SetPressed(index, false)
-    return Context(view, index, state.service.Use, button.action, false, false)
+    return Context(view, index, state.service.Use, state.actions[barId].slots[index].action, false, false)
 end
 function Engine.UseButton(index, keyState)
     return UseButton(1, index, keyState)
@@ -1140,7 +1150,7 @@ function Engine.MouseClick(index, mouseButton, skip, barId)
     local view = InputView(barId or 1, index)
     if not view or skip then return false end
     if PendingPickup() then return Engine.Place(index,barId) end
-    return Context(view, index, state.service.Use, view.buttons[index].action, true, mouseButton == "RightButton")
+    return Context(view, index, state.service.Use, state.actions[view.id].slots[index].action, true, mouseButton == "RightButton")
 end
 function Engine.Pickup(index, barId)
     local view = InputView(barId or 1, index)
@@ -1148,11 +1158,11 @@ function Engine.Pickup(index, barId)
     if PendingPickup() then
         local released,reason=Engine.CancelPickup();if not released then return false,reason end
     end
-    local ok,reason=Context(view,index,state.service.Pickup,view.buttons[index].action)
+    local ok,reason=Context(view,index,state.service.Pickup,state.actions[view.id].slots[index].action)
     if ok and PendingPickup() then
         state.virtualPreview=true
         local slot,texture=state.service.GetPendingPickup()
-        ok,reason=ProtectedCall(Bars.APIs.ActionBar.SetDragPreview,texture or view.buttons[index].rendered.texture,Engine.CancelPickup)
+        ok,reason=ProtectedCall(Bars.APIs.ActionBar.SetDragPreview,texture or state.actions[view.id].slots[index].read.texture,Engine.CancelPickup)
         if ok then ok,reason=SyncCursorGrid() end
     end
     if not ok then Engine.CancelPickup();Report(reason) end
@@ -1174,9 +1184,10 @@ function Engine.DropPendingPickup()
     if not PendingPickup() then return true end
     for _,barId in ipairs(Config.OrdinaryIDs) do
         local view=IsActive(barId) and state.views[barId]
-        if view then for index,button in ipairs(view.buttons) do
-            if button:IsVisible() and MouseIsOver(button) then return Engine.Place(index,barId) end
-        end end
+        if view then
+            local index = view:FindDropIndex()
+            if index then return Engine.Place(index, barId) end
+        end
     end
     return Engine.CancelPickup()
 end
@@ -1184,7 +1195,7 @@ function Engine.Place(index, barId)
     local view = InputView(barId or 1, index)
     if not view then if PendingPickup() then Engine.CancelPickup() end;return false end
     local source=PendingPickup()
-    local destination=view.buttons[index].action
+    local destination=state.actions[view.id].slots[index].action
     local ok, failure = Context(view, index, state.service.Place, destination)
     if source then
         local released,reason=Engine.CancelPickup()
@@ -1325,8 +1336,7 @@ local profiling = Bars.APIs.ActionBarsProfiling.Create({owner = Engine,
     hasView = function(id) return state.views[id] ~= nil or id == 1 and state.view ~= nil end,
     getModel = function(id, index)
         local view = state.views[id] or id == 1 and state.view
-        local button = view and view.buttons[index]
-        return button and button.cooldown
+        return view and view:GetCooldownModel(index)
     end,
 })
 function Engine.GetProfilingTargets(version, stopped) return profiling.GetTargets(version, stopped) end
