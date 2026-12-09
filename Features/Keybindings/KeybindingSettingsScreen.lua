@@ -95,8 +95,10 @@ function Keybindings.Create(parent, host, ownerView)
         if not Bars.APIs.Lifecycle.IsAvailable() then return false end
         frame:Show(); self:Refresh(); return true
     end
-    function view:Hide() local ok, failure = Cleanup(); frame:Hide(); return ok, failure end
+    function view:Hide() local ok, failure = Cleanup();if not ok then return false,failure end;frame:Hide();return true end
     local api = {frame = frame}
+    function api:GetScrollOffset() return page.layoutViewport:GetVerticalScroll() end
+    function api:SetScrollOffset(value) page.layoutViewport:SetVerticalScroll(value) end
     function api:Show() return view:Show() end
     function api:Hide() return view:Hide() end
     function api:Layout(first, second) return view:Layout(first, second) end

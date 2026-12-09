@@ -54,16 +54,16 @@ function BehaviorSettings.Create(parent, context)
     local function Available() return Bars.APIs.Lifecycle.IsAvailable() and (not context.IsAvailable or context.IsAvailable()) end
     local frame = UI.CreateContainer(nil, parent); frame.bootyTextSizeDelta = -2
     local view = {frame = frame, rows = {}, rules = {}, catalog = {}}
-    local heading = UI.Settings.CreateSectionAccordion(frame, "Behaviors", 0, 0, 3, "list")
+    local heading = UI.CreateSettingsSection(frame, "Behaviors")
     local content = UI.CreateContainer(nil, frame)
     view.heading, view.content = heading, content
     view.expanded, view.content = false, content
     Bars.APIs.AppearanceSettings.StyleAccordion(heading)
-    heading:SetExpanded(false); heading.label:SetText("+  Behaviors")
+    heading:SetExpanded(false)
     heading:SetScript("OnClick", function()
         local ok, failure = view:Close(); if not ok then return context.Complete(false, failure) end
         view.expanded = not view.expanded
-        heading:SetExpanded(view.expanded); heading.label:SetText((view.expanded and "-  " or "+  ") .. "Behaviors")
+        heading:SetExpanded(view.expanded)
         return context.Complete(true)
     end)
     local help = UI.CreateComponentLabel(content, "When a condition matches, show actions from the chosen bar. Rules are checked from top to bottom.", "white")

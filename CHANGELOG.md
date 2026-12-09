@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-dev.72 — 2026-12-09
+
+- Replace configuration tabs and the nested bar list with one shared page menu; retain domain transactions and refuse navigation or close when cleanup fails.
+
 ## 0.1.0-dev.71 — 2026-12-09
 
 - Complete settings view isolation, separate cooldown timing and effect state, and give the layout editor its own screen while preserving existing behavior and public APIs.

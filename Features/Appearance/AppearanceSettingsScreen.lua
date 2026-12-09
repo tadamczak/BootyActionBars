@@ -110,6 +110,7 @@ local sectionIcons = {Geometry = "settings", Appearance = "settings", Decoration
     ["Range colors"] = "health", Hover = "settings", ["Button appearance"] = "settings", Click = "settings", Cooldown = "analyze", Behaviors = "list", Text = "list"}
 local controlKinds = {"check", "choice", "color", "slider"}
 function Appearance.StyleAccordion(control)
+    if control.indicator then return end -- Shared Settings sections have no ornamental rule.
     -- Preserve the project ornament at its native vertical resolution: halving
     -- the16px asset mixes its gold stroke with the neighbouring dark shadow.
     local refresh = control.RefreshRule
@@ -158,15 +159,15 @@ end
 function Appearance.Section(parent, caption, context)
     local row = UI.CreateContainer(nil, parent); row:SetHeight(24)
     row.kind = "heading"
-    row.control = UI.Settings.CreateSectionAccordion(row, caption, 0, 0, 3, sectionIcons[caption] or "settings")
+    row.control = UI.CreateSettingsSection(row, caption)
     local expanded = context.Expanded == true
     Appearance.StyleAccordion(row.control)
-    row.control:SetExpanded(expanded); row.control.label:SetText((expanded and "-  " or "+  ") .. caption)
+    row.control:SetExpanded(expanded)
     local group = {caption = caption, heading = row, rows = {}, expanded = expanded, content = UI.CreateContainer(nil, parent), scratch = {}}
     row.control:SetScript("OnClick", function()
         if context.Close then local ok, reason = context.Close(); if ok == false then return context.Complete(false, reason) end end
         group.expanded = not group.expanded
-        row.control:SetExpanded(group.expanded); row.control.label:SetText((group.expanded and "-  " or "+  ") .. caption)
+        row.control:SetExpanded(group.expanded)
         return context.Complete(true)
     end)
     return group

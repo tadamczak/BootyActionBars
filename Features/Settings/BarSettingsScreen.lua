@@ -41,8 +41,7 @@ function BarSettings.ConfigureColumnSlider(slider, apply, read)
 end
 function BarSettings.Create(parent, host, owner)
     local frame = UI.CreateContainer(nil, parent); frame:SetAllPoints(parent); frame.bootyTextSizeDelta = -2
-    local left, right = UI.CreateContainer(nil, frame), UI.CreateContainer(nil, frame)
-    local list = UI.CreateResponsiveCanvas(left, "BootyActionBarsBarListScroll")
+    local right = UI.CreateContainer(nil, frame)
     local canvas = UI.CreateResponsiveCanvas(right, "BootyActionBarsBarSettingsScroll")
     local view = {frame = frame, canvas = canvas, selected = "layout", selectedBar = 2, buttons = {}, sliders = {}, checks = {}, rows = {}, sections = {}}
     local title = UI.CreateHeading(canvas, "Layout", 2, "gold")
@@ -234,21 +233,6 @@ function BarSettings.Create(parent, host, owner)
     view.behaviors = behaviors
     local utility = Utility and Bars.APIs.UtilitySettings.Create(canvas, {GetSelection = function() return view.selected end, Complete = Complete})
     view.utility, view.utilitySettings = utility, utility
-    for _, id in ipairs(identities) do
-        local button = UI.CreateSelectionButton(list, nil, Name(id), 124, 26); UI.SetButtonLabelInsets(button, 8, 4)
-        button.barSettingsView, button.barSelectionId = view, id
-        button:SetScript("OnClick", SelectListedBar); view.buttons[id] = button
-    end
-    local function MeasureList(width)
-        local columns = view.compact and 2 or 1
-        local columnWidth = math.max(1, (width - (columns - 1) * 4) / columns)
-        for index, id in ipairs(identities) do
-            local button = view.buttons[id]; button:SetWidth(math.max(1, columnWidth - 4))
-            button.label:SetText(Name(id))
-            button:ClearAllPoints(); button:SetPoint("TOPLEFT", list, "TOPLEFT", math.mod(index - 1, columns) * (columnWidth + 4), -math.floor((index - 1) / columns) * 30)
-        end
-        return math.ceil(table.getn(identities) / columns) * 30
-    end
     local function Place(region, width, top)
         region:ClearAllPoints(); region:SetPoint("TOPLEFT", canvas, "TOPLEFT", 12, -top); region:SetWidth(width)
         return top + region:GetHeight()
@@ -299,25 +283,14 @@ function BarSettings.Create(parent, host, owner)
     end
     function view:Layout(width, height)
         if not frame:IsVisible() then return end
-        view.compact = width < 300
-        local listWidth = view.compact and math.max(1, width - 16) or width < 440 and 120 or 152
-        local listHeight = view.compact and math.min(92, math.max(32, height / 3)) or math.max(1, height - 16)
-        left:ClearAllPoints(); left:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -8); left:SetWidth(listWidth); left:SetHeight(listHeight)
-        right:ClearAllPoints()
-        local rightWidth, rightHeight
-        if view.compact then
-            right:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -(listHeight + 16))
-            rightWidth, rightHeight = width, math.max(1, height - listHeight - 16)
-        else
-            right:SetPoint("TOPLEFT", frame, "TOPLEFT", listWidth + 20, 0)
-            rightWidth, rightHeight = math.max(1, width - listWidth - 28), height
-        end
-        right:SetWidth(rightWidth); right:SetHeight(rightHeight)
-        UI.LayoutResponsiveCanvas(list, MeasureList, nil, listWidth, listHeight)
+        right:ClearAllPoints();right:SetPoint("TOPLEFT",frame,"TOPLEFT",0,0)
+        right:SetWidth(width);right:SetHeight(height)
+        local rightWidth,rightHeight=width,height
         UI.LayoutResponsiveCanvas(canvas, Measure, nil, rightWidth, rightHeight)
     end
     function view:Select(id)
-        if not self.buttons[id] then return false, "Choose a listed bar or Layout/Global." end
+        local listed=false;for _,value in ipairs(identities) do if value==id then listed=true;break end end
+        if not listed then return false, "Choose a listed bar or Layout/Global." end
         for _, control in pairs(self.sliders) do control.babCancelPending() end
         if utility then utility:CancelPending() end
         local closed, failure = appearance:Close(); if not closed then return false, failure end
@@ -331,7 +304,6 @@ function BarSettings.Create(parent, host, owner)
         local id, store = self.selected, Bars.Database.Ensure()
         local isLayout, isGlobal, isUtility = id == "layout", id == "global", IsUtility(id)
         local merged = Merging.ValidID(id) and Bars.APIs.Layout.GetMergeOwner(id) ~= id
-        for key, button in pairs(self.buttons) do UI.StyleWarmListRow(button, key == id) end
         title:SetText(Name(id))
         description:SetText(isLayout and "Unlock to position bars. Show anchors also reveals hidden bars."
             or isGlobal and "Shared appearance for bars using Global Settings. Each bar keeps its own position."
@@ -403,7 +375,8 @@ function BarSettings.Create(parent, host, owner)
         local ok, failure = appearance:Close()
         local closed, reason = behaviors:Close()
         if not closed then ok, failure = false, failure and failure .. "; " .. tostring(reason) or reason end
-        frame:Hide(); return ok, failure
+        if not ok then return false,failure end
+        frame:Hide(); return true
     end
     frame:SetScript("OnHide", function()
         mergeChoice.panel:Hide(); sideChoice.panel:Hide()
@@ -424,6 +397,8 @@ function BarSettings.Create(parent, host, owner)
     view.colorControls, view.visualChoices = appearance.colors, appearance.choices
     view.visibility, view.inherited, view.settings, view.description = visibility, inherited, settings, description
     local api = {frame = frame}
+    function api:GetScrollOffset() return canvas.layoutViewport:GetVerticalScroll() end
+    function api:SetScrollOffset(value) canvas.layoutViewport:SetVerticalScroll(value) end
     function api:Show() return view:Show() end
     function api:Hide() return view:Hide() end
     function api:Layout(first, second) return view:Layout(first, second) end
@@ -436,4 +411,7 @@ Bars.APIs = Bars.APIs or {}
 Bars.APIs.BarSettings = {
     ConfigureColumnSlider = BarSettings.ConfigureColumnSlider,
     Create = BarSettings.Create,
+    GetNavigationItems = function()
+        local items={};for _,id in ipairs(identities) do table.insert(items,{id=id,text=Name(id)}) end;return items
+    end,
 }

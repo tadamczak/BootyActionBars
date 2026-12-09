@@ -8,7 +8,7 @@ function Overview.Create(parent, host)
     local header = UI.CreateToolbarSurface(frame, false, true)
     local heading = UI.CreateHeading(header, "BootyActionBars", 2, "gold", "groups")
     heading:SetJustifyH("LEFT"); heading:SetPoint("LEFT", header, "LEFT", 12, 0); heading:SetHeight(24)
-    local navigation = UI.CreateToolbarSurface(frame, false, true)
+    local navigation = UI.CreateContainer(nil,frame)
     local body = UI.CreateContainer(nil, frame)
     local view = {frame = frame, panels = {}, tabs = {}, tabRow = {}, activeTab = "general", header = header, heading = heading, navigation = navigation}
     function view.Complete(ok, failure, skipRefresh)
@@ -42,29 +42,45 @@ function Overview.Create(parent, host)
         end
         return view.panels[id]
     end
+    local roots,nodes={},{}
+    for _,item in ipairs(tabs) do
+        local node={key=item[1],text=item[2],children={}};table.insert(roots,node);nodes[item[1]]=node
+    end
+    for _,choice in ipairs(Bars.APIs.BarSettings.GetNavigationItems()) do
+        local node={key=choice.id,text=choice.text,barID=choice.id,children={}}
+        table.insert(nodes.bars.children,node)
+    end
+    view.navigationNodes=nodes
+    local function CurrentPanel() return view.panels[view.activeTab] end
+    view.menu=UI.CreateSettingsNavigation(navigation,roots,{
+        identityPrefix="actionbars:",inlineSections=false,isEnabled=function() return true end,
+        beforeChange=function() return true end,
+        getOffset=function() local p=CurrentPanel();return p and p:GetScrollOffset() or 0 end,
+        setOffset=function(value) local p=CurrentPanel();if p then p:SetScrollOffset(value) end end,
+        select=function(node)
+            local id=node.barID and "bars" or node.key
+            local previous=CurrentPanel()
+            if id~=view.activeTab then local ok,reason=EndEditors();if not ok then return false,reason end end
+            if node.barID then local ok,reason=Panel("bars"):Select(node.barID);if not ok then return view.Complete(false,reason,true) end end
+            if id~=view.activeTab and previous then
+                local ok,reason=previous:Hide();if ok==false then previous:Show();return false,reason end
+            end
+            view.activeTab=id;return true
+        end,
+        refresh=function() if frame:IsVisible() then Panel(view.activeTab):Show();view:OnResize() end end})
     function view:SelectTab(id)
-        if not self.tabs[id] then return false, "Choose General, Action Bars or Keybindings." end
-        if id ~= self.activeTab then
-            local ok, failure = EndEditors(); if not ok then return false, failure end
-            local previous = self.panels[self.activeTab]; if previous then previous:Hide() end
-            self.activeTab = id
-        end
-        for key, tab in pairs(self.tabs) do UI.SetOpenButtonBorder(tab, key == id, "bottom") end
-        if frame:IsVisible() then Panel(id):Show(); self:OnResize() end
-        return true
+        if not nodes[id] then return false,"Choose General, Action Bars or Keybindings." end
+        local ok,reason=self.menu.Select(nodes[id]);if ok then self.menu.Expand(nodes[id]) end
+        if ok and frame:IsVisible() then Panel(id):Show();self:OnResize() end
+        return ok,reason
     end
-    for _, item in ipairs(tabs) do
-        local id, label = item[1], item[2]
-        local button = UI.CreateSelectionButton(navigation, nil, label, id == "general" and 82 or 104, 26)
-        button:SetScript("OnClick", function() view:SelectTab(id) end); view.tabs[id] = button
-        table.insert(view.tabRow, button)
-    end
-    local unlockRow=UI.CreateContainer(nil,navigation);unlockRow:SetHeight(26)
+    local unlockRow=UI.CreateContainer(nil,header);unlockRow:SetHeight(26)
     local unlock=UI.Settings.CreateCheckbox(unlockRow,0,0,"Unlock","editing",nil,{
         ensure=function() end,get=Bars.APIs.Layout.IsLayoutUnlocked,
         set=function(_,value) return view.Complete(Bars.APIs.Layout.SetEditEnabled(value)) end})
     unlockRow:SetWidth(unlock:GetWidth()+8+math.ceil(unlock.label:GetStringWidth()))
-    table.insert(view.tabRow,unlockRow);view.editCheckbox,view.unlockRow=unlock,unlockRow
+    view.editCheckbox,view.unlockRow=unlock,unlockRow
+    unlockRow:SetPoint("RIGHT",header,"RIGHT",-12,0)
     UI.AttachTooltip(unlock,"Unlock","Move enabled bars. Selection persists across tabs and window minimization until you lock it.")
     function view:OnResize()
         if not frame:IsVisible() then return end
@@ -72,19 +88,15 @@ function Overview.Create(parent, host)
         UI.Settings.SetCheckboxEnabled(self.editCheckbox,Bars.APIs.Layout.IsLayoutUnlocked() or Bars.APIs.Lifecycle.IsAvailable() and Bars.APIs.Engine.IsActive()==true)
         local width, height = UI.GetFrameSpan(parent); width, height = math.max(1, width), math.max(1, height)
         frame:SetWidth(width); frame:SetHeight(height)
-        for _, item in ipairs(tabs) do
-            local tab = self.tabs[item[1]]
-            tab:SetWidth(math.min(item[1] == "general" and 82 or 104, math.max(1, width - 16)))
-        end
         header:ClearAllPoints(); header:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0); header:SetWidth(width); header:SetHeight(36)
-        heading:SetWidth(math.max(1, width - 24))
-        navigation:ClearAllPoints(); navigation:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -36); navigation:SetWidth(width)
-        local navigationHeight = UI.LayoutFlow(navigation, self.tabRow, 8, 8, math.max(1, width - 16), 6) + 8
-        navigation:SetHeight(navigationHeight)
-        local top = 36 + navigationHeight + 8
-        body:ClearAllPoints(); body:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -top)
-        body:SetWidth(width); body:SetHeight(math.max(1, height - top))
-        local panel = self.panels[self.activeTab]; if panel then panel:Layout(width, math.max(1, height - top)) end
+        heading:SetWidth(math.max(1, width - unlockRow:GetWidth() - 36))
+        navigation:ClearAllPoints();navigation:SetPoint("TOPLEFT",frame,"TOPLEFT",0,-36)
+        navigation:SetWidth(width);navigation:SetHeight(math.max(1,height-36))
+        local x,contentWidth=self.menu.Layout(width,math.max(1,height-36))
+        for id,node in pairs(nodes) do self.tabs[id]=node.menuControl end
+        body:ClearAllPoints();body:SetPoint("TOPLEFT",frame,"TOPLEFT",x,-36)
+        body:SetWidth(contentWidth);body:SetHeight(math.max(1,height-36))
+        local panel=CurrentPanel();if panel then panel:Layout(contentWidth,math.max(1,height-36)) end
     end
     function view:RefreshBindings()
         local panel = self.panels.keybindings; if panel and panel.frame:IsVisible() then panel:RefreshBindings() end
@@ -99,13 +111,23 @@ function Overview.Create(parent, host)
         if not Bars.APIs.Lifecycle.IsAvailable() then return false end
         frame:Show(); self:SelectTab(self.activeTab); return true
     end
-    function view:Hide()
-        local ok, failure = EndEditors()
-        for _, panel in pairs(self.panels) do panel:Hide() end
-        frame:Hide(); return ok, failure
+    local function ClosePanels()
+        local ok,reason=EndEditors();if not ok then return false,reason end
+        for _,panel in pairs(view.panels) do
+            ok,reason=panel:Hide();if ok==false then Panel(view.activeTab):Show();return false,reason end
+        end
+        return true
     end
-    frame:SetScript("OnHide", function()
-        EndEditors(); for _, panel in pairs(view.panels) do panel:Hide() end
+    function view:Hide()
+        local ok,reason=ClosePanels();if not ok then return false,reason end
+        self.closing=true;local hidden,failure=pcall(frame.Hide,frame);self.closing=nil
+        if not hidden then frame:Show();error(failure,0) end
+        return true
+    end
+    frame:SetScript("OnHide",function()
+        if view.closing then return end
+        local ok,closed,reason=pcall(ClosePanels)
+        if not ok or closed==false then frame:Show();error(ok and reason or closed,0) end
     end)
     frame:SetScript("OnShow", function() view:SelectTab(view.activeTab) end)
     if Bars.APIs.BindingEditor then Bars.APIs.BindingEditor.SetObserver(function()
@@ -115,7 +137,7 @@ function Overview.Create(parent, host)
     end) end
     local api = {frame = frame}
     function api:IsVisible() return frame:IsVisible() end
-    function api:SelectLayout() return Panel("bars"):Select("layout") end
+    function api:SelectLayout() return view.menu.Select(nodes.bars.children[1]) end
     function api:SelectTab(id) return view:SelectTab(id) end
     function api:Show() return view:Show() end
     function api:Hide() return view:Hide() end

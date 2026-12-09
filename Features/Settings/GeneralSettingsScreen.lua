@@ -14,9 +14,9 @@ function General.Create(parent, host, ownerView)
         view:Refresh()
         return ok, failure
     end
-    local visibilityHeading = UI.Settings.CreateSectionAccordion(page, "Show bars", 0, 0, 3, "groups")
+    local visibilityHeading = UI.CreateSettingsSection(page, "Show bars")
     local visibilityBody = UI.CreateContainer(nil, page); visibilityBody:SetAllPoints(page)
-    view.visibilityExpanded = true; visibilityHeading:SetExpanded(true); visibilityHeading.label:SetText("-  Show bars")
+    view.visibilityExpanded = true; visibilityHeading:SetExpanded(true)
     local visibilityHelp = UI.CreateComponentLabel(visibilityBody,
         "Choose BootyActionBars and the native bar independently. Both can be hidden. Assigned keys keep working.", "white")
     visibilityHelp:SetJustifyH("LEFT"); visibilityHelp:SetJustifyV("TOP")
@@ -39,9 +39,9 @@ function General.Create(parent, host, ownerView)
         set = function(_, value) Complete(Bars.APIs.NativeVisibility.SetNativeEnabled(not value)) end,
     })
     UI.AttachTooltip(native, "Show Native Bar", "Show or hide the native action bar, panels and gryphons independently of BootyActionBars. Both master switches may be off. Assigned keys keep working.")
-    local profileHeading = UI.Settings.CreateSectionAccordion(page, "Layout profiles", 0, 0, 3, "list")
+    local profileHeading = UI.CreateSettingsSection(page, "Layout profiles")
     local profileBody = UI.CreateContainer(nil, page); profileBody:SetAllPoints(page)
-    view.profileExpanded = true; profileHeading:SetExpanded(true); profileHeading.label:SetText("-  Layout profiles")
+    view.profileExpanded = true; profileHeading:SetExpanded(true)
     local profileHelp = UI.CreateComponentLabel(profileBody,
         "Save bar layouts, global appearance, shown bars and behavior rules. Profiles leave client actions, keys and master/native switches unchanged.", "white")
     profileHelp:SetJustifyH("LEFT"); profileHelp:SetJustifyV("TOP")
@@ -127,14 +127,14 @@ function General.Create(parent, host, ownerView)
     local actions = {profileSave, profileLoad, profileDelete, profileUndo}
     visibilityHeading:SetScript("OnClick", function()
         view.visibilityExpanded = not view.visibilityExpanded
-        visibilityHeading:SetExpanded(view.visibilityExpanded); visibilityHeading.label:SetText((view.visibilityExpanded and "-  " or "+  ") .. "Show bars")
+        visibilityHeading:SetExpanded(view.visibilityExpanded)
         Complete(true)
     end)
     profileHeading:SetScript("OnClick", function()
         profileChoice.panel:Hide(); profileName:ClearFocus()
         if view.profileConfirm then view.profileConfirm:Hide() end
         view.profileExpanded = not view.profileExpanded
-        profileHeading:SetExpanded(view.profileExpanded); profileHeading.label:SetText((view.profileExpanded and "-  " or "+  ") .. "Layout profiles")
+        profileHeading:SetExpanded(view.profileExpanded)
         Complete(true)
     end)
     Bars.APIs.AppearanceSettings.StyleAccordion(visibilityHeading)
@@ -257,6 +257,8 @@ function General.Create(parent, host, ownerView)
     end
     frame:Hide()
     local api = {frame = frame}
+    function api:GetScrollOffset() return page.layoutViewport:GetVerticalScroll() end
+    function api:SetScrollOffset(value) page.layoutViewport:SetVerticalScroll(value) end
     function api:Show() return view:Show() end
     function api:Hide() return view:Hide() end
     function api:Layout(first, second) return view:Layout(first, second) end
