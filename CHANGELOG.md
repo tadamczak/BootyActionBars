@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-dev.69 — 2026-12-09
+
+- Copy raw diagnostic data without invoking source iteration callbacks, including on modern Lua adapters.
+
 ## 0.1.0-dev.68 — 2026-12-09
 
 - Separate pet/form and utility views from their controllers, isolate rendering state and return detached diagnostic data while preserving gameplay, layouts, bindings and public product APIs.

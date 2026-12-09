@@ -13,7 +13,8 @@ local function Copy(value, seen)
     if seen[value] then return seen[value] end
     local result = {}
     seen[value] = result
-    for key, item in pairs(value) do
+    -- Raw iteration also bypasses __pairs on modern offline/client adapters.
+    for key, item in next, value do
         local keyType = type(key)
         if keyType == "string" or keyType == "number" or keyType == "boolean" then result[key] = Copy(item, seen) end
     end
