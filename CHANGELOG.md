@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-dev.71 — 2026-12-09
+
+- Complete settings view isolation, separate cooldown timing and effect state, and give the layout editor its own screen while preserving existing behavior and public APIs.
+
 ## 0.1.0-dev.70 — 2026-12-09
 
 - Isolate ordinary action-bar slot data from screen input and rendering state through an explicit view API; preserve action, binding and profiler behavior.

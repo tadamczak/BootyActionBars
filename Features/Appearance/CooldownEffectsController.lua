@@ -19,7 +19,7 @@ local function Call(record, region, method, first, second, third, fourth, fifth)
     return result
 end
 local function Default(value, fallback) if value == nil then return fallback end; return value end
-function Effects.Configure(owner, drawing)
+local function Configure(owner, drawing)
     local mode = Default(drawing.cooldownEffectMode, "circle")
     local r, g, b, a = Default(drawing.cooldownEffectR, 0), Default(drawing.cooldownEffectG, 0),
         Default(drawing.cooldownEffectB, 0), Default(drawing.cooldownEffectA, 0.6)
@@ -46,23 +46,23 @@ function Effects.Configure(owner, drawing)
     owner.paintMode=mode == "native" and (r~=0 or g~=0 or b~=0 or owner.radius>0) and "circle" or mode
     return true, changed
 end
-function Effects.UsesNative(owner) return owner.paintMode == "native" end
-function Effects.Demand(record)
+local function UsesNative(owner) return owner.paintMode == "native" end
+local function Demand(record)
     local owner = record.owner
-    return not Effects.UsesNative(owner) and owner.effectA > 0 or owner.flash and owner.flashA > 0 and record.duration >= Service.MIN_DURATION
+    return not UsesNative(owner) and owner.effectA > 0 or owner.flash and owner.flashA > 0 and record.duration >= Service.MIN_DURATION
 end
-function Effects.HideNative(record)
+local function HideNative(record)
     record.nativeActive = false
     Call(record, record.button.cooldown, "Hide")
 end
 -- Stock FrameXML owns the model animation. Normalize its 36px/.75 geometry
 -- to the retained icon rectangle instead of scaling the button or bar.
-function Effects.SyncNative(record)
+local function SyncNative(record)
     local owner, button = record.owner, record.button
     local count = owner.view:GetVisibleCount()
-    local shown = Effects.UsesNative(owner) and owner.visible and not record.suspended and not record.expired
+    local shown = UsesNative(owner) and owner.visible and not record.suspended and not record.expired
         and owner.effectA>0 and record.index <= count and owner.view:IsButtonVisible(record.index) and record.enabled and record.start > 0 and record.duration > 0
-    if not shown then Effects.HideNative(record); return end
+    if not shown then HideNative(record); return end
     local model = button.cooldown
     if record.nativeAlpha ~= owner.effectA then
         record.nativeAlpha=nil;Call(record,model,"SetAlpha",owner.effectA);record.nativeAlpha=owner.effectA
@@ -105,7 +105,7 @@ local function Visibility(record, region, shown, flash)
         error("Cooldown effect visibility was declined.", 0)
     end
 end
-function Effects.Hide(record)
+local function Hide(record)
     local failure
     for index = 1, 3 do
         local region
@@ -193,11 +193,11 @@ local function Geometry(record, region, progress, selectedBucket)
         if options.height>0 then UI.SetRoundedTexture(region,options) end
     end
 end
-function Effects.Paint(record, now)
+local function Paint(record, now)
     local owner, revision = record.owner, record.revision
     local progress, failure = Service.Progress(record.start, record.duration, now)
     if progress == nil then error(failure, 0) end
-    if not Effects.UsesNative(owner) and owner.effectA > 0 and progress > 0 then
+    if not UsesNative(owner) and owner.effectA > 0 and progress > 0 then
         local region = Ensure(record, false)
         local alpha = owner.effectA
         if owner.paintMode == "circle" then
@@ -250,13 +250,68 @@ function Effects.Paint(record, now)
     elseif record.flashEffect then Visibility(record, record.flashEffect, false, true) end
 end
 
+-- Targets and render records belong exclusively to this renderer. Timer owners
+-- provide public visibility queries, resources and scalar timer transitions.
+local owners, records = {}, {}
+function Effects.CreateTarget(view)
+    local target = {id = view.id}
+    owners[target] = {view = view, records = {}, visible = false}
+    Configure(owners[target], {})
+    return target
+end
+function Effects.Attach(button, target, index)
+    local owner = owners[target]
+    if not owner then return false, "Invalid cooldown effect target." end
+    if records[button] then
+        if records[button].owner ~= owner then return false, "Cooldown effects already have an owner." end
+        return true
+    end
+    if owner.records[index] then return false, "A cooldown effect slot is already owned." end
+    local record = {button = button, owner = owner, index = index, start = 0, duration = 0, enabled = false}
+    records[button], owner.records[index] = record, record
+    return true
+end
+function Effects.Configure(target, drawing)
+    local owner = owners[target]
+    if not owner then return false, "Invalid cooldown effect target." end
+    local ok, changed = Configure(owner, drawing)
+    if ok and changed then for _, record in pairs(owner.records) do record.revision = (record.revision or 0) + 1 end end
+    return ok, changed
+end
+function Effects.SetVisible(target, visible)
+    local owner = owners[target]
+    if owner.visible ~= visible then
+        owner.visible = visible
+        for _, record in pairs(owner.records) do record.revision = (record.revision or 0) + 1 end
+    end
+end
+function Effects.SetState(button, start, duration, enabled, suspended, expired, active)
+    local record = records[button]
+    local index = active and 1 or nil
+    if record.start ~= start or record.duration ~= duration or record.enabled ~= enabled
+        or record.suspended ~= suspended or record.expired ~= expired or record.activeIndex ~= index then
+        record.revision = (record.revision or 0) + 1
+    end
+    record.start, record.duration, record.enabled = start, duration, enabled
+    record.suspended, record.expired, record.activeIndex = suspended, expired, index
+end
+function Effects.AdoptTimer(button, start, duration, enabled)
+    local record = records[button]
+    if UsesNative(record.owner) then record.nativeActive, record.nativeStart, record.nativeDuration = enabled, start, duration end
+end
+function Effects.UsesNative(target) return UsesNative(owners[target]) end
+function Effects.NeedsFast(target, duration, remaining)
+    local owner = owners[target]
+    return not UsesNative(owner) and owner.effectA > 0 and (duration <= 10 or remaining and remaining <= 10) or false
+end
+function Effects.Demand(button) return Demand(records[button]) end
+function Effects.SyncNative(button) return SyncNative(records[button]) end
+function Effects.Hide(button) return Hide(records[button]) end
+function Effects.Paint(button, now) return Paint(records[button], now) end
 Bars.APIs = Bars.APIs or {}
 Bars.APIs.CooldownEffects = {
-    Configure = Effects.Configure,
-    UsesNative = Effects.UsesNative,
-    Demand = Effects.Demand,
-    HideNative = Effects.HideNative,
-    SyncNative = Effects.SyncNative,
-    Hide = Effects.Hide,
-    Paint = Effects.Paint,
+    CreateTarget = Effects.CreateTarget, Attach = Effects.Attach, Configure = Effects.Configure,
+    SetVisible = Effects.SetVisible, SetState = Effects.SetState, AdoptTimer = Effects.AdoptTimer,
+    UsesNative = Effects.UsesNative, NeedsFast = Effects.NeedsFast, Demand = Effects.Demand,
+    SyncNative = Effects.SyncNative, Hide = Effects.Hide, Paint = Effects.Paint,
 }

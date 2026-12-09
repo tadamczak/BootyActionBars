@@ -44,7 +44,7 @@ function BarSettings.Create(parent, host, owner)
     local left, right = UI.CreateContainer(nil, frame), UI.CreateContainer(nil, frame)
     local list = UI.CreateResponsiveCanvas(left, "BootyActionBarsBarListScroll")
     local canvas = UI.CreateResponsiveCanvas(right, "BootyActionBarsBarSettingsScroll")
-    local view = {frame = frame, canvas = canvas, selected = "layout", buttons = {}, sliders = {}, checks = {}, rows = {}, sections = {}}
+    local view = {frame = frame, canvas = canvas, selected = "layout", selectedBar = 2, buttons = {}, sliders = {}, checks = {}, rows = {}, sections = {}}
     local title = UI.CreateHeading(canvas, "Layout", 2, "gold")
     local description = UI.CreateComponentLabel(canvas, "", "white"); description:SetJustifyH("LEFT"); description:SetJustifyV("TOP")
     local tools, settings = UI.CreateContainer(nil, canvas), UI.CreateContainer(nil, canvas)
@@ -109,7 +109,7 @@ function BarSettings.Create(parent, host, owner)
         if Bars.Services.BarLayout.ValidDisplayKey(key) then return Bars.APIs.Layout.SetBarDisplay(view.selected, key, value) end
         return Bars.APIs.Layout.SetBarAppearance(view.selected, key, value)
     end
-    local unlock = owner.editCheckbox
+    local unlock = owner.GetUnlockControl()
     local grid = Checkbox(tools, "Show grid", "showGrid", function()
         local store = Bars.Database.Ensure(); return store and store.editorOptions.showGrid == true
     end, function(value) return Bars.APIs.Layout.SetEditorOption("showGrid", value) end)
@@ -233,7 +233,7 @@ function BarSettings.Create(parent, host, owner)
     })
     view.behaviors = behaviors
     local utility = Utility and Bars.APIs.UtilitySettings.Create(canvas, {GetSelection = function() return view.selected end, Complete = Complete})
-    view.utility, owner.utilitySettings = utility, utility
+    view.utility, view.utilitySettings = utility, utility
     for _, id in ipairs(identities) do
         local button = UI.CreateSelectionButton(list, nil, Name(id), 124, 26); UI.SetButtonLabelInsets(button, 8, 4)
         button.barSettingsView, button.barSelectionId = view, id
@@ -323,7 +323,7 @@ function BarSettings.Create(parent, host, owner)
         local closed, failure = appearance:Close(); if not closed then return false, failure end
         closed, failure = behaviors:Close(); if not closed then return false, failure end
         mergeChoice.panel:Hide(); sideChoice.panel:Hide()
-        self.selected = id; if type(id) == "number" then owner.selectedBar = id end
+        self.selected = id; if type(id) == "number" then view.selectedBar = id end
         self:Refresh(); return true
     end
     function view:Refresh(skipLayout)
@@ -395,7 +395,7 @@ function BarSettings.Create(parent, host, owner)
         UI.Settings.SetCheckboxEnabled(show, IsAvailable() and not merged); UI.Settings.SetCheckboxEnabled(useGlobal, IsAvailable())
         UI.SetButtonEnabled(reset, IsAvailable())
         UI.SetButtonEnabled(self.copyButton, IsAvailable())
-        if not skipLayout then owner:OnResize() end
+        if not skipLayout then owner.RequestResize() end
     end
     function view:Show() frame:Show(); self:Refresh(); return true end
     function view:Hide()
@@ -412,18 +412,24 @@ function BarSettings.Create(parent, host, owner)
         if not closed then ok, failure = false, failure and failure .. "; " .. tostring(reason) or reason end
         if not ok then error(failure) end
     end)
-    owner.barButtons, owner.showBarCheckbox, owner.useGlobalCheckbox = view.buttons, show, useGlobal
-    owner.editCheckbox, owner.showGridCheckbox, owner.showAnchorsCheckbox = unlock, grid, anchors
-    owner.scaleSlider, owner.columnsSlider, owner.spacingSlider = view.sliders.scalePct, view.sliders.columns, view.sliders.spacing
-    owner.titleCheckbox, owner.hotkeysCheckbox, owner.countsCheckbox = view.checks.showTitle, view.checks.showHotkeys, view.checks.showCounts
-    owner.macroNamesCheckbox, owner.emptyButtonsCheckbox = view.checks.showMacroNames, view.checks.showEmptyButtons
-    owner.appearanceSliders, owner.resetLayoutButton = view.sliders, reset
-    owner.visualSliders, owner.visualCheckboxes = appearance.sliders, appearance.checks
-    owner.mergeChoice = mergeChoice
-    owner.useGroupCheckbox = useGroup
-    owner.colorControls, owner.visualChoices = appearance.colors, appearance.choices
+    view.barButtons, view.showBarCheckbox, view.useGlobalCheckbox = view.buttons, show, useGlobal
+    view.editCheckbox, view.showGridCheckbox, view.showAnchorsCheckbox = unlock, grid, anchors
+    view.scaleSlider, view.columnsSlider, view.spacingSlider = view.sliders.scalePct, view.sliders.columns, view.sliders.spacing
+    view.titleCheckbox, view.hotkeysCheckbox, view.countsCheckbox = view.checks.showTitle, view.checks.showHotkeys, view.checks.showCounts
+    view.macroNamesCheckbox, view.emptyButtonsCheckbox = view.checks.showMacroNames, view.checks.showEmptyButtons
+    view.appearanceSliders, view.resetLayoutButton = view.sliders, reset
+    view.visualSliders, view.visualCheckboxes = appearance.sliders, appearance.checks
+    view.mergeChoice = mergeChoice
+    view.useGroupCheckbox = useGroup
+    view.colorControls, view.visualChoices = appearance.colors, appearance.choices
     view.visibility, view.inherited, view.settings, view.description = visibility, inherited, settings, description
-    frame:Hide(); return view
+    local api = {frame = frame}
+    function api:Show() return view:Show() end
+    function api:Hide() return view:Hide() end
+    function api:Layout(first, second) return view:Layout(first, second) end
+    function api:Refresh(value) return view:Refresh(value) end
+    function api:Select(value) return view:Select(value) end
+    frame:Hide(); return api
 end
 
 Bars.APIs = Bars.APIs or {}

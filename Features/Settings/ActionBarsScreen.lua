@@ -10,7 +10,7 @@ function Overview.Create(parent, host)
     heading:SetJustifyH("LEFT"); heading:SetPoint("LEFT", header, "LEFT", 12, 0); heading:SetHeight(24)
     local navigation = UI.CreateToolbarSurface(frame, false, true)
     local body = UI.CreateContainer(nil, frame)
-    local view = {frame = frame, panels = {}, tabs = {}, tabRow = {}, activeTab = "general", selectedBar = 2, bindingIndex = 1, header = header, heading = heading, navigation = navigation}
+    local view = {frame = frame, panels = {}, tabs = {}, tabRow = {}, activeTab = "general", header = header, heading = heading, navigation = navigation}
     function view.Complete(ok, failure, skipRefresh)
         if not ok and failure then host.Print(failure) end
         if not skipRefresh then view:Refresh() end
@@ -30,10 +30,15 @@ function Overview.Create(parent, host)
         if not ok and failure then host.Print(failure) end
         return ok, failure
     end
+    local operations = {
+        Complete = view.Complete,
+        RequestResize = function() return view:OnResize() end,
+        GetUnlockControl = function() return view.editCheckbox end,
+    }
     local function Panel(id)
         if not view.panels[id] then
             local factory = id == "general" and Bars.APIs.GeneralSettings or id == "bars" and Bars.APIs.BarSettings or Bars.APIs.KeybindingSettings
-            view.panels[id] = factory.Create(body, host, view)
+            view.panels[id] = factory.Create(body, host, operations)
         end
         return view.panels[id]
     end
@@ -108,7 +113,16 @@ function Overview.Create(parent, host)
         if not ok and failure then host.Print(failure) end
         view:RefreshBindings()
     end) end
-    frame:Hide(); return view
+    local api = {frame = frame}
+    function api:IsVisible() return frame:IsVisible() end
+    function api:SelectLayout() return Panel("bars"):Select("layout") end
+    function api:SelectTab(id) return view:SelectTab(id) end
+    function api:Show() return view:Show() end
+    function api:Hide() return view:Hide() end
+    function api:OnResize() return view:OnResize() end
+    function api:Refresh() return view:Refresh() end
+    function api:RefreshBindings() return view:RefreshBindings() end
+    frame:Hide(); return api
 end
 
 Bars.APIs = Bars.APIs or {}

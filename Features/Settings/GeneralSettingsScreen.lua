@@ -52,11 +52,11 @@ function General.Create(parent, host, ownerView)
     local _, profileChoice = UI.CreateChoiceField({parent = profileOwner, x = 0, y = 0,
         label = "Profile", initialText = "Choose layout", width = 200, height = 416,
         firstY = -7, step = 20, buttonOffset = 58, labelValue = true, choices = profileChoices,
-        getValue = function() return ownerView.selectedProfileIndex or 0 end,
+        getValue = function() return view.selectedProfileIndex or 0 end,
         onSelect = function(index)
-            ownerView.selectedProfileIndex = index
-            ownerView.selectedProfile = ownerView.profileNames and ownerView.profileNames[index]
-            ownerView.profileNameField:SetText(ownerView.selectedProfile or "")
+            view.selectedProfileIndex = index
+            view.selectedProfile = view.profileNames and view.profileNames[index]
+            view.profileNameField:SetText(view.selectedProfile or "")
         end,
         onChanged = function() view:Refresh() end,
     })
@@ -78,11 +78,11 @@ function General.Create(parent, host, ownerView)
     local profileStatus = UI.CreateComponentLabel(profileBody, "", "white")
     profileStatus:SetJustifyH("LEFT"); profileStatus:SetJustifyV("TOP")
     local function Confirm(titleText, messageText, actionText, action)
-        if not ownerView.profileConfirm then
-            ownerView.profileConfirm = UI.Window.CreateProjectConfirmation(
+        if not view.profileConfirm then
+            view.profileConfirm = UI.Window.CreateProjectConfirmation(
                 "BootyActionBarsLayoutConfirmation", titleText, actionText, "archive")
         end
-        local confirmation = ownerView.profileConfirm
+        local confirmation = view.profileConfirm
         if UI.WindowStack then UI.WindowStack.SetOwner(confirmation, host.window or frame) end
         confirmation.title:SetText(titleText); confirmation.yes:SetText(actionText)
         view.confirmationRevision = view.confirmationRevision + 1
@@ -104,26 +104,26 @@ function General.Create(parent, host, ownerView)
         else Complete(Bars.APIs.Profiles.SaveLayoutProfile(name, false)) end
     end)
     profileLoad:SetScript("OnClick", function()
-        local name = ownerView.selectedProfile
+        local name = view.selectedProfile
         if name then
             Confirm("Load layout", "Replace the current layout with " .. name .. "? Unsaved layout changes can be recovered with Undo load.", "Load",
                 function() return Complete(Bars.APIs.Profiles.LoadLayoutProfile(name)) end)
         end
     end)
     profileDelete:SetScript("OnClick", function()
-        local name = ownerView.selectedProfile
+        local name = view.selectedProfile
         if name then
             Confirm("Delete layout", "Delete layout profile " .. name .. "? The current bars remain.", "Delete",
                 function() return Complete(Bars.APIs.Profiles.DeleteLayoutProfile(name)) end)
         end
     end)
     profileUndo:SetScript("OnClick", function() Complete(Bars.APIs.Profiles.UndoLayoutProfile()) end)
-    ownerView.showBarsCheckbox, ownerView.showNativeCheckbox = trial, native
-    ownerView.trialCheckbox, ownerView.nativeCheckbox = trial, native
-    ownerView.profileChoice, ownerView.profileNameField = profileChoice, profileName
-    ownerView.profileNames = ownerView.profileNames or {}
-    ownerView.profileSaveButton, ownerView.profileLoadButton = profileSave, profileLoad
-    ownerView.profileDeleteButton, ownerView.profileUndoButton, ownerView.profileStatus = profileDelete, profileUndo, profileStatus
+    view.showBarsCheckbox, view.showNativeCheckbox = trial, native
+    view.trialCheckbox, view.nativeCheckbox = trial, native
+    view.profileChoice, view.profileNameField = profileChoice, profileName
+    view.profileNames = view.profileNames or {}
+    view.profileSaveButton, view.profileLoadButton = profileSave, profileLoad
+    view.profileDeleteButton, view.profileUndoButton, view.profileStatus = profileDelete, profileUndo, profileStatus
     local actions = {profileSave, profileLoad, profileDelete, profileUndo}
     visibilityHeading:SetScript("OnClick", function()
         view.visibilityExpanded = not view.visibilityExpanded
@@ -132,7 +132,7 @@ function General.Create(parent, host, ownerView)
     end)
     profileHeading:SetScript("OnClick", function()
         profileChoice.panel:Hide(); profileName:ClearFocus()
-        if ownerView.profileConfirm then ownerView.profileConfirm:Hide() end
+        if view.profileConfirm then view.profileConfirm:Hide() end
         view.profileExpanded = not view.profileExpanded
         profileHeading:SetExpanded(view.profileExpanded); profileHeading.label:SetText((view.profileExpanded and "-  " or "+  ") .. "Layout profiles")
         Complete(true)
@@ -212,31 +212,31 @@ function General.Create(parent, host, ownerView)
             visibilityHelp:SetText("Choose BootyActionBars and the native bar independently. Both can be hidden. Assigned keys keep working."
                 ..(nativeFailure and "\nLast native-bar error: "..string.sub(nativeFailure,1,2048) or ""))
         end
-        local names = ownerView.profileNames
+        local names = view.profileNames
         local profileFailure
         local revision = Bars.APIs.Profiles.GetRevision()
         if store and (view.profileRevision ~= revision or view.profileSource ~= store.layoutProfiles) then
             names, profileFailure = Bars.Services.LayoutProfiles.Names(store.layoutProfiles)
             if not names then names = {}; if profileFailure then host.Print(profileFailure) end end
-            ownerView.profileNames = names
+            view.profileNames = names
             view.profileRevision, view.profileSource, view.profileFailure = revision, store.layoutProfiles, profileFailure
-            ownerView.selectedProfileIndex = nil
+            view.selectedProfileIndex = nil
             for index = 1, 20 do
                 local name, option = names[index], profileChoice.panel.options[index]
                 profileChoices[index].text = name or ""
                 option.choiceValue, option.choiceText = index, name or ""
                 option.label:SetText(name or "")
                 if name then option:Show() else option:Hide() end
-                if name == ownerView.selectedProfile then ownerView.selectedProfileIndex = index end
+                if name == view.selectedProfile then view.selectedProfileIndex = index end
             end
-            if not ownerView.selectedProfileIndex then ownerView.selectedProfile = nil end
+            if not view.selectedProfileIndex then view.selectedProfile = nil end
             profileChoice.panel:SetHeight(math.max(32, table.getn(names) * 20 + 14))
         end
-        profileChoice.label:SetText(ownerView.selectedProfile or "Choose layout")
+        profileChoice.label:SetText(view.selectedProfile or "Choose layout")
         UI.SetButtonEnabled(profileChoice, available and table.getn(names) > 0 and not view.profileFailure)
         UI.SetButtonEnabled(profileSave, available and not view.profileFailure)
-        UI.SetButtonEnabled(profileLoad, available and ownerView.selectedProfile ~= nil and not view.profileFailure)
-        UI.SetButtonEnabled(profileDelete, available and ownerView.selectedProfile ~= nil and not view.profileFailure)
+        UI.SetButtonEnabled(profileLoad, available and view.selectedProfile ~= nil and not view.profileFailure)
+        UI.SetButtonEnabled(profileDelete, available and view.selectedProfile ~= nil and not view.profileFailure)
         UI.SetButtonEnabled(profileUndo, available and Bars.APIs.Profiles.HasUndo())
         profileStatus:SetText(failure or view.profileFailure or
             (Bars.APIs.Profiles.HasUndo() and "Undo load restores the layout from before the last load." or "Choose a profile to load, or enter a name to save the current layout."))
@@ -245,7 +245,7 @@ function General.Create(parent, host, ownerView)
     local function Cleanup()
         view.confirmationRevision = view.confirmationRevision + 1
         profileChoice.panel:Hide(); profileName:ClearFocus()
-        if ownerView.profileConfirm then ownerView.profileConfirm:Hide() end
+        if view.profileConfirm then view.profileConfirm:Hide() end
     end
     frame:SetScript("OnHide", Cleanup)
     function view:Show()
@@ -256,7 +256,12 @@ function General.Create(parent, host, ownerView)
         Cleanup(); frame:Hide()
     end
     frame:Hide()
-    return view
+    local api = {frame = frame}
+    function api:Show() return view:Show() end
+    function api:Hide() return view:Hide() end
+    function api:Layout(first, second) return view:Layout(first, second) end
+    function api:Refresh() return view:Refresh() end
+    return api
 end
 
 Bars.APIs = Bars.APIs or {}

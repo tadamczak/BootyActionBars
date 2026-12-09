@@ -36,8 +36,8 @@ function Keybindings.Create(parent, host, ownerView)
     end)
     local status = UI.CreateComponentLabel(page, "", "white")
     status:SetJustifyH("LEFT"); status:SetJustifyV("TOP")
-    ownerView.bindingButton, ownerView.bindingSaveButton, ownerView.bindingCancelButton = assign, assign, cancel
-    ownerView.bindingClearButton, ownerView.bindingStatus = clear, status
+    view.bindingButton, view.bindingSaveButton, view.bindingCancelButton = assign, assign, cancel
+    view.bindingClearButton, view.bindingStatus = clear, status
     view.actions, view.help = {assign, cancel, clear}, help
     Bars.APIs.BindingEditor.SetControls(view.actions)
     local function Text(label, top, width)
@@ -96,7 +96,13 @@ function Keybindings.Create(parent, host, ownerView)
         frame:Show(); self:Refresh(); return true
     end
     function view:Hide() local ok, failure = Cleanup(); frame:Hide(); return ok, failure end
-    frame:Hide(); return view
+    local api = {frame = frame}
+    function api:Show() return view:Show() end
+    function api:Hide() return view:Hide() end
+    function api:Layout(first, second) return view:Layout(first, second) end
+    function api:Refresh() return view:Refresh() end
+    function api:RefreshBindings() return view:RefreshBindings() end
+    frame:Hide(); return api
 end
 
 Bars.APIs = Bars.APIs or {}

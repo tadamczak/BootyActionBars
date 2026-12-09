@@ -32,6 +32,10 @@ local function Notify(previous)
     if ok == false then return false, failure or "The cooldown worker could not be updated." end
     return true
 end
+local function SyncEffects(record)
+    Effects.SetState(record.button, record.start, record.duration, record.enabled,
+        record.suspended, record.expired, record.activeIndex ~= nil)
+end
 local function Remove(record)
     if record.fast then state.fastCount = state.fastCount - 1; record.fast = nil end
     if record.activeIndex then
@@ -45,7 +49,8 @@ local function Remove(record)
         local ran, reason = pcall(Call, record, "Hide")
         if ran then record.shown = false else failure = tostring(reason) end
     end
-    local ran, reason = pcall(Effects.Hide, record)
+    SyncEffects(record)
+    local ran, reason = pcall(Effects.Hide, record.button)
     if not ran then failure = failure and failure .. " " .. tostring(reason) or tostring(reason) end
     if failure then error(failure, 0) end
 end
@@ -59,17 +64,18 @@ local function Eligible(record)
     return view.visible and not record.suspended and not record.expired
         and record.index <= count and view.view:IsButtonVisible(record.index)
         and record.enabled and record.start > 0 and record.duration > 0
-        and (TextEligible(record) or Effects.Demand(record))
+        and (TextEligible(record) or Effects.Demand(record.button))
 end
 local function UpdateCadence(record, remaining)
-    local fast = not Effects.UsesNative(record.owner) and record.owner.effectA > 0 and (record.duration <= 10 or remaining and remaining <= 10) or false
+    local fast = Effects.NeedsFast(record.owner.effects, record.duration, remaining)
     if fast ~= (record.fast == true) then
         state.fastCount = state.fastCount + (fast and 1 or -1)
         record.fast = fast and true or nil
     end
 end
 local function Sync(record)
-    Effects.SyncNative(record)
+    SyncEffects(record)
+    Effects.SyncNative(record.button)
     if Eligible(record) then
         if not TextEligible(record) and record.shown then Call(record, "Hide"); record.shown = false end
         if not record.activeIndex then
@@ -79,14 +85,16 @@ local function Sync(record)
         UpdateCadence(record, record.start + record.duration - (state.lastNow or record.start))
         -- Repaint style/timer changes from the latest shared clock, without
         -- another GetTime read. Fresh timers begin with the complete mask.
-        Effects.Paint(record, state.lastNow or record.start)
+        SyncEffects(record)
+        Effects.Paint(record.button, state.lastNow or record.start)
     else Remove(record) end
 end
 local function Owner(view)
     local owner = views[view]
     if not owner then
         owner = {view = view, visible = false, enabled = true, size = 24, r = 1, g = 1, b = 1, a = 1, records = {}}
-        local ok, failure = Effects.Configure(owner, {})
+        owner.effects = Effects.CreateTarget(view)
+        local ok, failure = Effects.Configure(owner.effects, {})
         if not ok then error(failure, 0) end
         views[view] = owner
     end
@@ -132,6 +140,8 @@ local function Attach(button, view, index)
     record = {button = button, index = index, owner = Owner(view), start = 0, duration = 0, enabled = false, shown = false}
     records[id], record.owner.records[index], byButton[button] = record, record, record
     state.attachedCount = state.attachedCount + 1
+    local attached, failure = Effects.Attach(button, record.owner.effects, index)
+    if not attached then return false, failure end
     -- These Models belong to BAB for their pooled lifetime. Installed number
     -- addons honor this flag before allocating their per-button text workers.
     button.cooldown.noCooldownCount = true
@@ -175,7 +185,7 @@ local function ConfigureView(view, drawing)
             if not Service.ValidColor(value) then return false, "Invalid cooldown threshold color." end
         end
     end
-    local configured, effectsChanged = Effects.Configure(owner, drawing)
+    local configured, effectsChanged = Effects.Configure(owner.effects, drawing)
     if not configured then return false, effectsChanged end
     owner.enabled, owner.size, owner.r, owner.g, owner.b, owner.a = enabled, size, r, g, b, a
     local precisionChanged = owner.fullSeconds ~= drawing.cooldownFullSeconds
@@ -202,9 +212,7 @@ local function Update(button, start, duration, enabled)
     record.start, record.duration, record.enabled = start, duration, activeTimer
     -- Both renderers apply the client timer before this notification. Adopt
     -- that write; configuration/show transitions alone need to restore it.
-    if Effects.UsesNative(record.owner) then
-        record.nativeActive, record.nativeStart, record.nativeDuration = activeTimer, start, duration
-    end
+    Effects.AdoptTimer(record.button, start, duration, activeTimer)
     record.suspended = false
     if changed then
         record.expired, record.kind, record.value, record.remaining = nil, nil, nil, nil
@@ -229,6 +237,7 @@ local function SetViewVisible(view, visible)
     local owner = views[view]
     if not owner then return true end
     owner.visible = visible
+    Effects.SetVisible(owner.effects, visible)
     for _, record in pairs(owner.records) do
         if visible then record.suspended = false end
         Sync(record)
@@ -251,7 +260,7 @@ local function Tick(now)
                 local revision = record.revision
                 if TextEligible(record) and record.colorBand ~= ColorBand(record.remaining) then Style(record) end
                 UpdateCadence(record, record.remaining)
-                Effects.Paint(record, now)
+                Effects.Paint(record.button, now)
                 if record.revision == revision and record.activeIndex and TextEligible(record)
                     and (record.kind ~= kind or record.value ~= value) then
                     local text, failure = Service.Format(kind, value)
