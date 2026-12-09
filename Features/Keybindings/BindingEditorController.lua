@@ -367,5 +367,4 @@ Bars.APIs.BindingEditor = {
     GetStatus = BindingEditor.GetStatus,
 }
 
-local inspection = setmetatable({}, {__index = function(_, key) return state[key] end, __newindex = function() error("Binding inspection is read-only.") end})
-function BindingEditor.GetState() return inspection end
+function BindingEditor.GetState() return Bars.Services.DiagnosticSnapshot.Copy(state) end

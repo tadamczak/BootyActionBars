@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-dev.68 — 2026-12-09
+
+- Separate pet/form and utility views from their controllers, isolate rendering state and return detached diagnostic data while preserving gameplay, layouts, bindings and public product APIs.
+
 ## 0.1.0-dev.67 — 2026-12-08
 
 - Complete feature ownership with independent controller state, explicit APIs and owner-provided layout, rendering and keybinding ports. Preserve action slots, saved profiles, commands and native restoration.

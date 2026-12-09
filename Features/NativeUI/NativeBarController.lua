@@ -421,7 +421,7 @@ function NativeBar.Release()
     this, event, arg1 = previousThis, previousEvent, previousArg
     return ok, failure
 end
-function NativeBar.GetState() return state end
+function NativeBar.GetState() return Bars.Services.DiagnosticSnapshot.Copy(state) end
 function NativeBar.SetFailureObserver(callback)
     if callback ~= nil and type(callback) ~= "function" then return false, "Expected a native failure observer or nil." end
     failureObserver = callback

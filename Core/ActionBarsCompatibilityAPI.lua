@@ -67,11 +67,11 @@ function Compatibility.Create(APIs)
         IsBusy = APIs.Lifecycle.IsBusy,
         CreateView = APIs.Settings.CreateView,
     }
-    -- Read-only compatibility inspection. Features never use this aggregate.
+    -- Compatibility inspection lends data copies, never host/view/store capabilities.
     local inspection = setmetatable({}, {__index = function(_, key)
-        if key == "host" then return APIs.Settings.GetHost() end
-        if key == "view" then return APIs.Settings.GetView() end
-        if key == "store" then return APIs.Lifecycle.GetStore() end
+        if key == "host" then return Bars.Services.DiagnosticSnapshot.Copy(APIs.Settings.GetHost()) end
+        if key == "view" then return Bars.Services.DiagnosticSnapshot.Copy(APIs.Settings.GetView()) end
+        if key == "store" then return Bars.Services.DiagnosticSnapshot.Copy(APIs.Lifecycle.GetStore()) end
         if key == "nativeFailure" then return APIs.NativeVisibility.GetFailure() end
         if key == "nativeSubscribed" then return APIs.NativeVisibility.IsSubscribed() end
         if key == "utilityFailure" then return APIs.NativeVisibility.GetUtilityFailure() end

@@ -1210,7 +1210,7 @@ function Engine.MarkLayoutChanged()
     state.customRevision = state.customRevision + 1
     return state.customRevision
 end
-function Engine.GetState() return state end
+function Engine.GetState() return Bars.Services.DiagnosticSnapshot.Copy(state) end
 PublishVisibility = function()
     liveMain = state.active == true and state.mainActive == true and state.view ~= nil
     local mask, bit = 0, 1

@@ -193,7 +193,7 @@ local function UpdatePressed(button)
     local pressed = button.bindingSelected or button.pressed or button.mousePressed
     -- MouseUp runs before the client's pressed-state check for OnClick. The
     -- client owns that state; our overlay also supplies keyboard feedback.
-    Appearance.SetPressed(button,pressed)
+    Appearance.SetPressed(button,pressed,button.bindingSelected == true)
 end
 local function CancelPressed(button)
     -- A remap or suspension cancels the action even if the client later
@@ -345,11 +345,13 @@ function ActionBar.Create(callbacks, barId)
     view.mergeHost, view.mergeOrdinal, view.mergeLayoutButtons = view, 0, {}
     view.layoutButtons = view.buttons
     frame.bar = view
-    view.appearanceTarget = Appearance.CreateTarget({id = view.id, frame = frame, buttons = view.buttons,
-        getLayoutButtons = function() return view.layoutButtons or view.buttons end,
+    view.appearanceTarget = Appearance.CreateTarget({id = view.id, frame = frame,
+        getLayoutCount = function() return table.getn(view.layoutButtons or view.buttons) end,
+        getLayoutFrame = function(index) return (view.layoutButtons or view.buttons)[index] end,
         isMergedChild = function() return view.mergeHost ~= nil and view.mergeHost ~= view end,
         getTitle = function() return view.title end,
-        getVisibleCount = function() return view.count or table.getn(view.buttons) end})
+        getVisibleCount = function() return view.count or table.getn(view.buttons) end,
+        isButtonVisible = function(index) local button = view.buttons[index]; return button ~= nil and button.emptyHidden ~= true end})
     function view:GetAppearanceTarget() return self.appearanceTarget end
     -- Native position APIs require a movable/resizable frame even while the
     -- editor is locked. Only the editor handle owns drag scripts.
@@ -376,7 +378,8 @@ function ActionBar.Create(callbacks, barId)
         button.icon = UI.CreateTexture(button, name .. "Icon", "ARTWORK")
         button.icon:SetPoint("TOPLEFT", button, "TOPLEFT", 4, -4)
         button.icon:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -4, 4)
-        Appearance.InitializeButton(button, view:GetAppearanceTarget())
+        local resources = Appearance.InitializeButton(button, view:GetAppearanceTarget(), button.icon)
+        button.cooldownTextHolder, button.checkedTexture, button.hoverFeedback = resources.cooldownTextHolder, resources.checkedTexture, resources.hoverFeedback
         button.pressFeedback = UI.CreateNativeActionButtonFeedback(button, "pressed")
         button.cooldown = UI.CreateModel(name .. "Cooldown", button, "CooldownFrameTemplate")
         button.cooldown:SetAllPoints(button.icon); button.cooldown:Hide()
@@ -390,6 +393,7 @@ function ActionBar.Create(callbacks, barId)
         button.nameLabel = UI.CreateLabel(button.cooldownTextHolder, name .. "Name", "OVERLAY", "GameFontHighlightSmallOutline")
         button.nameLabel:SetPoint("BOTTOM", button, "BOTTOM", 0, 2)
         button.nameLabel:SetWidth(32); button.nameLabel:SetHeight(12); button.nameLabel:Hide()
+        Appearance.ConfigureButton(button, {cooldown = button.cooldown, hotkey = button.hotkey, count = button.count, nameLabel = button.nameLabel, pressFeedback = button.pressFeedback})
         button.rendered, button.read, button.pressed, button.mousePressed = {}, {}, false, false
         button.mouseHeld = false
         button:RegisterForClicks("LeftButtonUp", "RightButtonUp", "MiddleButtonUp", "Button4Up", "Button5Up")
@@ -659,7 +663,7 @@ function ActionBar.Create(callbacks, barId)
             if self.showCounts then button.count:SetText(data.count > 0 and data.count or "") end
             old.count = data.count
         end
-        Appearance.ApplyColor(button, data)
+        old.color = Appearance.ApplyColor(button, data)
         old.usable, old.noMana, old.inRange = data.usable, data.noMana, data.inRange
         local checked = data.current or data.autoRepeat
         if force or old.checked ~= checked then Appearance.SetChecked(button,checked); old.checked = checked end

@@ -61,7 +61,7 @@ function Effects.SyncNative(record)
     local owner, button = record.owner, record.button
     local count = owner.view:GetVisibleCount()
     local shown = Effects.UsesNative(owner) and owner.visible and not record.suspended and not record.expired
-        and owner.effectA>0 and record.index <= count and not button.emptyHidden and record.enabled and record.start > 0 and record.duration > 0
+        and owner.effectA>0 and record.index <= count and owner.view:IsButtonVisible(record.index) and record.enabled and record.start > 0 and record.duration > 0
     if not shown then Effects.HideNative(record); return end
     local model = button.cooldown
     if record.nativeAlpha ~= owner.effectA then

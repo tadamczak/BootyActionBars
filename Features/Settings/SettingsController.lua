@@ -8,7 +8,7 @@ function Controller.Create(dependencies)
     function api.OnHostReady(value) host = value end
     function api.GetHost() return host end
     function api.GetWindow() return host and host.window end
-    function api.GetView() return view end
+    function api.GetView() return Bars.Services.DiagnosticSnapshot.Copy(view) end
     function api.IsVisible() return view ~= nil and view.frame:IsVisible() end
     function api.CreateView(parent, owner)
         if not view then view = Bars.APIs.Overview.Create(parent, owner) end

@@ -328,7 +328,7 @@ function NativeSpecial.SetFailureObserver(callback)
     failureObserver = callback
     return true
 end
-function NativeSpecial.GetState() return state end
+function NativeSpecial.GetState() return Bars.Services.DiagnosticSnapshot.Copy(state) end
 
 Bars.APIs = Bars.APIs or {}
 Bars.APIs.NativeSpecialBars = {

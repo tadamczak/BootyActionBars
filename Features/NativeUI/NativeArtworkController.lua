@@ -231,7 +231,7 @@ function Artwork.Release()
     state.busy = nil
     return ok, failure
 end
-function Artwork.GetState() return state end
+function Artwork.GetState() return Bars.Services.DiagnosticSnapshot.Copy(state) end
 
 Bars.APIs = Bars.APIs or {}
 Bars.APIs.NativeArtwork = {

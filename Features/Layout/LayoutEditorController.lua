@@ -1003,7 +1003,7 @@ function Editor.OnActivity(active)
     state.context = context
     return Editor.Sync()
 end
-function Editor.GetState() return state end
+function Editor.GetState() return Bars.Services.DiagnosticSnapshot.Copy(state) end
 
 Bars.APIs = Bars.APIs or {}
 Bars.APIs.Editor = {

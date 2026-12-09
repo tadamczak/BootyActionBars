@@ -57,7 +57,7 @@ local function Eligible(record)
     local view = record.owner
     local count = view.view:GetVisibleCount()
     return view.visible and not record.suspended and not record.expired
-        and record.index <= count and record.button.emptyHidden ~= true
+        and record.index <= count and view.view:IsButtonVisible(record.index)
         and record.enabled and record.start > 0 and record.duration > 0
         and (TextEligible(record) or Effects.Demand(record))
 end
@@ -323,7 +323,7 @@ function Module.SetDemandObserver(callback)
     observer = callback
     return true
 end
-function Module.GetState() return state end
+function Module.GetState() return Bars.Services.DiagnosticSnapshot.Copy(state) end
 
 function Module.GetInterval() return state.fastCount > 0 and 1 / 30 or 0.1 end
 

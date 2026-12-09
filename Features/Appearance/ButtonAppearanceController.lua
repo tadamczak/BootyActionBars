@@ -4,6 +4,9 @@ local Appearance = {}
 Bars.Modules.ButtonAppearance = Appearance
 local NativeLayout = Bars.Services.NativeDecorationLayout
 local buttonTargets = setmetatable({}, {__mode = "k"})
+local buttonStates = setmetatable({}, {__mode = "k"})
+local targetStates = setmetatable({}, {__mode = "k"})
+local function Controls(button) return buttonStates[button].controls end
 local fields = {"hoverMode", "hoverSize", "hoverBackgroundShadow", "hoverBorderShadow", "hoverBorder", "hoverBorderSize", "hoverRadius",
     "barBorderTexture", "barBackgroundTexture", "buttonBackgroundTexture", "showButtonBorder", "borderSize", "borderRadius", "buttonRadius", "buttonBackground", "nativeTexture", "nativeBackground", "nativeBorder", "nativeSlotArtwork",
     "nativeTextureScalePct", "nativeBorderScalePct", "nativeButtonScalePct", "gryphons", "gryphonScalePct", "gryphonLeftX", "gryphonLeftY", "gryphonRightX", "gryphonRightY", "columns", "spacing", "iconZoomPct", "clickNative", "clickHighlight", "clickBorder", "clickBorderSize", "clickHighlightSize", "clickHighlightRadius", "clickOutlineSize", "clickOutlineRadius"}
@@ -76,7 +79,7 @@ local function Border(button, repair)
         and button.appearanceBorderHovered == hover then return end
     button.appearanceBorderReady = false
     if visible or button.bootyProjectOutline then
-        local minimum = math.max(button:GetFrameLevel(), button.cooldown and button.cooldown:GetFrameLevel() or 0) + 1
+        local minimum = math.max(button:GetFrameLevel(), Controls(button).cooldown and Controls(button).cooldown:GetFrameLevel() or 0) + 1
         UI.SetProjectButtonOutline(button, visible, size, color, nil, minimum, hover and style.hoverOutlineRadius or style.borderRadius > 0 and style.borderRadius or nil, style.buttonSize + (hover and 2 * (style.hoverOutlineSize-1) or 0))
         local outline = button.bootyProjectOutline
         if hover then
@@ -92,7 +95,7 @@ local function Border(button, repair)
     button.appearanceBorderReady = true
 end
 local function Feedback(button, repair)
-    local style, feedback = buttonTargets[button].buttonAppearance, button.hoverFeedback
+    local style, feedback = buttonTargets[button].buttonAppearance, Controls(button).hoverFeedback
     local shown = button.appearanceHovered and style.hoverBorderShadow
     local backgroundShown = button.appearanceHovered and style.hoverBackgroundShadow
     if not repair and button.appearanceHoverReady and button.appearanceHoverRevision == style.hoverRevision
@@ -146,19 +149,21 @@ function Appearance.ApplyColor(button, data, repair)
         -- A setter can mutate the widget before throwing. A failed write must
         -- leave this cache dirty so restoring the previous style repaints it.
         button.appearanceTintReady = false
-        UI.SetRoundedTextureColor(button.icon, red, green, blue, alpha)
+        UI.SetRoundedTextureColor(Controls(button).icon, red, green, blue, alpha)
         button.appearanceR, button.appearanceG, button.appearanceB, button.appearanceA = red, green, blue, alpha
         button.appearanceTintReady = true
     end
     local outOfRange = data.inRange == 0
-    if button.hotkey and (repair or button.appearanceOutOfRange ~= outOfRange or button.hotkeyR ~= style.hotkeyTextR
+    if Controls(button).hotkey and (repair or button.appearanceOutOfRange ~= outOfRange or button.hotkeyR ~= style.hotkeyTextR
         or button.hotkeyG ~= style.hotkeyTextG or button.hotkeyB ~= style.hotkeyTextB or button.hotkeyA ~= style.hotkeyTextA) then
-        button.hotkey:SetTextColor(outOfRange and 1 or style.hotkeyTextR,outOfRange and 0.1 or style.hotkeyTextG,outOfRange and 0.1 or style.hotkeyTextB,style.hotkeyTextA)
+        Controls(button).hotkey:SetTextColor(outOfRange and 1 or style.hotkeyTextR,outOfRange and 0.1 or style.hotkeyTextG,outOfRange and 0.1 or style.hotkeyTextB,style.hotkeyTextA)
         button.appearanceOutOfRange = outOfRange
         button.hotkeyR,button.hotkeyG,button.hotkeyB,button.hotkeyA=style.hotkeyTextR,style.hotkeyTextG,style.hotkeyTextB,style.hotkeyTextA
     end
     button.appearanceHasState = true
-    button.rendered.color = state
+    local values = buttonStates[button].color
+    values.usable, values.noMana, values.inRange = data.usable, data.noMana, data.inRange
+    return state
 end
 function Appearance.Hover(button, enabled)
     button.appearanceHovered = enabled == true
@@ -180,15 +185,19 @@ end
 function Appearance.SetIcon(button,path)
     local style=buttonTargets[button].buttonAppearance
     local crop=(1-100/style.iconZoomPct)/2
-    local options=button.icon.babShapeSpec or {};button.icon.babShapeSpec=options
+    local options=Controls(button).icon.babShapeSpec or {};Controls(button).icon.babShapeSpec=options
     options.left,options.right,options.top,options.bottom=crop,1-crop,crop,1-crop
-    Shape(button,button.icon,path,path~=nil,style.iconInset,style.buttonRadius,"ARTWORK","BLEND",button.appearanceR,button.appearanceG,button.appearanceB,button.appearanceA)
+    Shape(button,Controls(button).icon,path,path~=nil,style.iconInset,style.buttonRadius,"ARTWORK","BLEND",button.appearanceR,button.appearanceG,button.appearanceB,button.appearanceA)
+    buttonStates[button].texture = path
 end
-function Appearance.SetPressed(button,visible)
+function Appearance.SetPressed(button,visible,selected)
+    local state = buttonStates[button]
+    if selected ~= nil then state.selected = selected == true end
+    state.pressed = visible ~= nil and visible ~= false and visible ~= 0
     visible=visible~=nil and visible~=false and visible~=0
     local style=buttonTargets[button].buttonAppearance
     button.appearancePressed=visible==true
-    Shape(button,button.pressFeedback,UI.NativeActionButtonTextures.pressed,visible and (style.clickNative or button.bindingSelected),0,style.buttonRadius,"OVERLAY")
+    Shape(button,Controls(button).pressFeedback,UI.NativeActionButtonTextures.pressed,visible and (style.clickNative or buttonStates[button].selected),0,style.buttonRadius,"OVERLAY")
     local highlight=button.clickFeedback
     if visible and style.clickHighlight and not highlight then highlight=UI.CreateTexture(button,nil,"OVERLAY");button.clickFeedback=highlight end
     if highlight then UI.SetRoundedHoverSurface(button,highlight,visible and style.clickHighlight,"shadow",style.buttonSize+2*(style.clickHighlightSize-1),style.clickHighlightRadius,style.clickHighlightR,style.clickHighlightG,style.clickHighlightB,style.clickHighlightA) end
@@ -205,14 +214,19 @@ function Appearance.SetPressed(button,visible)
         if visible and style.clickBorder then host:Show() else host:Hide() end
     end
 end
+function Appearance.CancelPressed(button)
+    buttonStates[button].pressed = false
+    Controls(button).pressFeedback:Hide()
+end
 function Appearance.SetChecked(button,checked)
     checked=checked~=nil and checked~=false and checked~=0
     button:SetChecked(checked and 1 or 0)
-    if buttonTargets[button].buttonAppearance.buttonRadius>0 or button.checkedTexture.bootyRoundedTexture then
-        Shape(button,button.checkedTexture,UI.NativeActionButtonTextures.checked,checked,0,buttonTargets[button].buttonAppearance.buttonRadius,"OVERLAY","ADD")
+    if buttonTargets[button].buttonAppearance.buttonRadius>0 or Controls(button).checkedTexture.bootyRoundedTexture then
+        Shape(button,Controls(button).checkedTexture,UI.NativeActionButtonTextures.checked,checked,0,buttonTargets[button].buttonAppearance.buttonRadius,"OVERLAY","ADD")
     end
 end
 function Appearance.Empty(button,visible)
+    buttonStates[button].emptyVisible = visible == true
     if not button.emptyTexture and not visible then return end
     local texture=button.emptyTexture or UI.CreateTexture(button,nil,"BACKGROUND");button.emptyTexture=texture
     if not texture.babEmptyAnchored then texture:SetAllPoints(button);texture.babEmptyAnchored=true end
@@ -221,18 +235,27 @@ function Appearance.Empty(button,visible)
     options.left,options.right,options.top,options.bottom=13/64,50/64,13/64,50/64
     Shape(button,texture,"Interface\\Buttons\\UI-Quickslot",visible,0,buttonTargets[button].buttonAppearance.buttonRadius,"BACKGROUND")
 end
-function Appearance.InitializeButton(button, target)
+function Appearance.InitializeButton(button, api, icon)
+    local target = targetStates[api]
+    if not target then error("The button rendering target is unavailable.") end
     buttonTargets[button] = target
+    buttonStates[button] = {controls = {icon = icon}, color = {}}
+    table.insert(target.buttons, button)
     local holder=UI.CreateContainer(nil,button)
     holder:SetAllPoints(button);holder:SetFrameLevel(button:GetFrameLevel()+8);holder:EnableMouse(false)
-    button.cooldownTextHolder=holder
+    Controls(button).cooldownTextHolder=holder
     if not buttonTargets[button].buttonAppearance then Style(buttonTargets[button]) end
     UI.ApplyNativeActionButtonSurface(button)
-    button.checkedTexture = UI.CreateNativeActionButtonFeedback(button, "checked")
-    button.hoverFeedback = UI.CreateNativeActionButtonFeedback(button, "hover", button.icon)
+    Controls(button).checkedTexture = UI.CreateNativeActionButtonFeedback(button, "checked")
+    Controls(button).hoverFeedback = UI.CreateNativeActionButtonFeedback(button, "hover", Controls(button).icon)
     button.appearanceHovered = false
     Border(button, true); Feedback(button, true)
     button.appearanceBackground = true
+    return {cooldownTextHolder = Controls(button).cooldownTextHolder, checkedTexture = Controls(button).checkedTexture, hoverFeedback = Controls(button).hoverFeedback}
+end
+function Appearance.ConfigureButton(button, resources)
+    local controls = Controls(button)
+    for _, key in ipairs({"cooldown", "hotkey", "count", "nameLabel", "pressFeedback"}) do controls[key] = resources[key] end
     return true
 end
 local function ShowArt(texture, shown, repair)
@@ -296,7 +319,7 @@ local function Piece(target, scene, kind, index, repair, cleanup)
             if texture and texture~=parent.nativeSlotTexture and texture.nativeSlotOwner==target then ShowArt(texture,false,true);texture.nativeSlotOwner=nil end
             texture=parent.nativeSlotTexture;art.panels[index]=texture
         elseif texture and (texture.nativeSlotOwner~=target or scene.slotArtwork and index>scene.count
-            and texture.nativeSlotButton and (target:GetLayoutButtons())[texture.nativeSlotButton.layoutIndex]==texture.nativeSlotButton) then return end
+            and texture.nativeSlotButton and target.layoutIndices[texture.nativeSlotButton] ~= nil) then return end
         x, y, width, height, left, right, top, bottom, path = NativeLayout.Tile(scene, index)
         path = path or NativeLayout.Texture
     elseif kind == "edge" then
@@ -400,6 +423,7 @@ local function Decorations(target, style, repair)
     local art = target.buttonDecorations
     local mergedChild = target:IsMergedChild()
     if not art and (mergedChild or not style.nativeBackground and not style.nativeBorder and not style.nativeSlotArtwork and not NativeLayout.HasOrnaments(style)) then return end
+    target:ResolveLayout()
     local buttons = target:GetLayoutButtons()
     if not art then
         art = {panels = {}, edges = {}, backings = {}, current = {}, committed = {}, off = {}}
@@ -419,8 +443,8 @@ local function Decorations(target, style, repair)
     if NativeLayout.HasOrnaments(scene) or scene.nativeBorder then
         scene.strata, scene.level = "MEDIUM", math.max(target.frame:GetFrameLevel(),group and group.level or 0)
         for _, button in ipairs(buttons) do
-            scene.level = math.max(scene.level, button:GetFrameLevel(), button.cooldown:GetFrameLevel(),
-                button.cooldownTextHolder and button.cooldownTextHolder:GetFrameLevel() or 0)
+            scene.level = math.max(scene.level, button:GetFrameLevel(), Controls(button).cooldown:GetFrameLevel(),
+                Controls(button).cooldownTextHolder and Controls(button).cooldownTextHolder:GetFrameLevel() or 0)
         end
         scene.level = scene.level + 1
     else scene.strata, scene.level = nil, nil end
@@ -490,13 +514,13 @@ local function ApplyView(target, drawing, repair)
     Appearance.ApplyFont(target.title, drawing.titleFont)
     target.title:SetTextColor(style.titleTextR,style.titleTextG,style.titleTextB,style.titleTextA)
     for _, button in ipairs(target.buttons) do
-        Appearance.ApplyFont(button.hotkey, drawing.hotkeyFont, drawing.hotkeyFontSize or drawing.labelFontSize, "hotkey")
-        Appearance.ApplyFont(button.count, drawing.countFont, drawing.countFontSize or drawing.labelFontSize, "count")
-        Appearance.ApplyFont(button.nameLabel, drawing.macroFont, drawing.macroFontSize or drawing.labelFontSize, "macro")
-        if button.count then button.count:SetTextColor(style.countTextR,style.countTextG,style.countTextB,style.countTextA) end
-        if button.nameLabel then button.nameLabel:SetTextColor(style.macroTextR,style.macroTextG,style.macroTextB,style.macroTextA) end
-        Appearance.SetIcon(button,button.rendered.texture)
-        if button.emptyTexture then Appearance.Empty(button,not button.hasAction and not button.emptyHidden) end
+        Appearance.ApplyFont(Controls(button).hotkey, drawing.hotkeyFont, drawing.hotkeyFontSize or drawing.labelFontSize, "hotkey")
+        Appearance.ApplyFont(Controls(button).count, drawing.countFont, drawing.countFontSize or drawing.labelFontSize, "count")
+        Appearance.ApplyFont(Controls(button).nameLabel, drawing.macroFont, drawing.macroFontSize or drawing.labelFontSize, "macro")
+        if Controls(button).count then Controls(button).count:SetTextColor(style.countTextR,style.countTextG,style.countTextB,style.countTextA) end
+        if Controls(button).nameLabel then Controls(button).nameLabel:SetTextColor(style.macroTextR,style.macroTextG,style.macroTextB,style.macroTextA) end
+        Appearance.SetIcon(button,buttonStates[button].texture)
+        if button.emptyTexture then Appearance.Empty(button,buttonStates[button].emptyVisible) end
         if style.buttonRadius>0 or button.backgroundTexture then
             local background=button.backgroundTexture or UI.CreateTexture(button,nil,"BACKGROUND");button.backgroundTexture=background
             background:SetAllPoints(button)
@@ -504,14 +528,14 @@ local function ApplyView(target, drawing, repair)
         end
         if repair or button.appearanceBackground ~= style.buttonBackground or button.appearanceButtonRadius ~= style.buttonRadius then
             button.appearanceBackground = nil
-            Appearance.SetPressed(button,button.pressed or button.keyHeld or button.mousePressed or button.bindingSelected)
+            Appearance.SetPressed(button,buttonStates[button].pressed or buttonStates[button].selected)
             Appearance.SetChecked(button,button:GetChecked())
             UI.SetNativeActionButtonBackground(button, style.buttonBackground and style.buttonRadius == 0)
             button.appearanceBackground = style.buttonBackground;button.appearanceButtonRadius=style.buttonRadius
         end
-        Appearance.SetPressed(button,button.pressed or button.keyHeld or button.mousePressed or button.bindingSelected or false)
+        Appearance.SetPressed(button,buttonStates[button].pressed or buttonStates[button].selected or false)
         Border(button, repair); Feedback(button, repair)
-        if button.appearanceHasState then Appearance.ApplyColor(button, button.rendered, repair) end
+        if button.appearanceHasState then Appearance.ApplyColor(button, buttonStates[button].color, repair) end
     end
     Decorations(target, style, repair)
     return true
@@ -528,15 +552,27 @@ end
 -- decoration pool and group descriptor belong to this rendering target, not
 -- the action/pet view or the layout controller.
 function Appearance.CreateTarget(options)
-    local target = {id = options.id, frame = options.frame, buttons = options.buttons}
-    function target:GetLayoutButtons() return options.getLayoutButtons() end
+    local target = {id = options.id, frame = options.frame, buttons = {}, layoutButtons = {}, layoutIndices = {}}
+    function target:ResolveLayout()
+        for frame in pairs(self.layoutIndices) do self.layoutIndices[frame] = nil end
+        local count = options.getLayoutCount()
+        for index = 1, math.max(count, table.getn(self.layoutButtons)) do
+            local frame = index <= count and options.getLayoutFrame(index) or nil
+            self.layoutButtons[index] = frame
+            if frame then self.layoutIndices[frame] = index end
+        end
+    end
+    function target:GetLayoutButtons() return self.layoutButtons end
     function target:IsMergedChild() return options.isMergedChild and options.isMergedChild() or false end
     function target:GetTitle() return options.getTitle() end
-    function target:GetVisibleCount() return options.getVisibleCount() end
-    function target:Apply(drawing, repair) return Appearance.ApplyView(self, drawing, repair) end
-    function target:SetGroup(value) return Appearance.SetDecorationGroup(self, value) end
-    function target:GetGroup() return self.decorationGroup end
-    return target
+    local api = {id = options.id}
+    targetStates[api] = target
+    function api:GetVisibleCount() return options.getVisibleCount() end
+    function api:IsButtonVisible(index) return options.isButtonVisible(index) end
+    function api:Apply(drawing, repair) return Appearance.ApplyView(target, drawing, repair) end
+    function api:SetGroup(value) return Appearance.SetDecorationGroup(target, value) end
+    function api:GetGroup() return target.decorationGroup end
+    return api
 end
 
 Bars.APIs = Bars.APIs or {}
@@ -546,8 +582,10 @@ Bars.APIs.ButtonAppearance = {
     Hover = Appearance.Hover,
     SetIcon = Appearance.SetIcon,
     SetPressed = Appearance.SetPressed,
+    CancelPressed = Appearance.CancelPressed,
     SetChecked = Appearance.SetChecked,
     Empty = Appearance.Empty,
     InitializeButton = Appearance.InitializeButton,
+    ConfigureButton = Appearance.ConfigureButton,
     ApplyFont = Appearance.ApplyFont,
 }

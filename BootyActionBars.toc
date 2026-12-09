@@ -2,11 +2,12 @@
 ## Title: BootyActionBars
 ## Notes: Optional action, pet and form bars with separate keys and native-button hiding. Standalone or integrated into Booty Suite. Early development build.
 ## Author: Mukla
-## Version: 0.1.0-dev.67
+## Version: 0.1.0-dev.68
 ## Dependencies: BootyLib
 ## SavedVariables: BootyActionBarsDB
 
 Core\Bootstrap.lua
+Core\DiagnosticSnapshotService.lua
 Features\ActionBars\BarConfigService.lua
 Features\Appearance\TextStyleService.lua
 Features\Layout\BarMergingService.lua
@@ -33,11 +34,13 @@ Features\ActionBars\ActionBarScreen.lua
 Features\NativeUI\NativeBarController.lua
 Features\NativeUI\NativeArtworkController.lua
 Features\NativeUI\NativeSpecialBarsController.lua
+Features\NativeUI\NativeUtilityScreen.lua
 Features\NativeUI\NativeUtilityBarsController.lua
 Features\ActionBars\ActionBarsProfilingAPI.lua
 Features\ActionBars\ActionBarsController.lua
 Features\Layout\LayoutEditorController.lua
 Features\Behaviors\BehaviorEditorController.lua
+Features\PetStance\PetStanceScreen.lua
 Features\PetStance\PetStanceController.lua
 Features\Layout\BarGroupsController.lua
 Features\Keybindings\BindingEditorController.lua
