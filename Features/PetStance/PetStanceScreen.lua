@@ -3,6 +3,9 @@ local UI = Bars.UI.ComponentsAPI
 local Screen = {}
 Bars.Modules.PetStanceScreen = Screen
 local pooled = {}
+-- PetActionButtonTemplate uses a 30px button with Model scale 1.2. Keep
+-- that 25px logical viewport: changing it also changes the particle projection.
+local nativeAutocastViewport = 30 / 1.2
 local function Run(callback, first, second, third, fourth)
     local previousThis, previousEvent, previousArg = this, event, arg1
     local ran, result, failure = pcall(callback, first, second, third, fourth)
@@ -202,9 +205,9 @@ local function Render(button, data, force)
             if not button.autocast then button.autocast=UI.CreateModel(button:GetName().."AutoCast",button) end
             local model=button.autocast
             model:EnableMouse(false);model:SetModel("Interface\\Buttons\\UI-AutoCastButton.mdx")
-            model:SetScale(1.2);model:SetAllPoints(button.icon)
+            model:SetScale(button.bar.autocastScale);model:SetAllPoints(button.icon)
             model:SetSequence(0);model:SetSequenceTime(0,0)
-            model:SetFrameLevel(button:GetFrameLevel()+2);button.autocastReady=true
+            model:SetFrameLevel(button:GetFrameLevel()+1);button.autocastReady=true
         end
         if button.autocast then
             if data.autocastEnabled then button.autocast:Show() else button.autocast:Hide() end
@@ -237,7 +240,7 @@ end
     local frame = UI.CreateContainer(name, UIParent)
     local view = {id = owner.id, kind = owner.kind, frame = frame, buttons = {}, count = 0,
         showTitle = true, showHotkeys = true, showCounts = true, showEmptyButtons = true,
-        displayReady = true, service = owner.service}
+        displayReady = true, service = owner.service, autocastScale = 32 / nativeAutocastViewport}
     frame.bar = view
     view.appearanceTarget = Appearance.CreateTarget({id = view.id, frame = frame,
         getLayoutCount = function() return table.getn(view.layoutButtons or view.buttons) end,
@@ -325,6 +328,9 @@ end
     function view:SetGrid(value)
         self.frame:SetWidth(value.barWidth); self.frame:SetHeight(value.barHeight)
         local size, inset = value.buttonSize or 40, value.iconInset or 4
+        local autocastScale = (size - 2 * inset) / nativeAutocastViewport
+        local autocastResized = self.autocastScale ~= autocastScale
+        self.autocastScale = autocastScale
         local step, columns = size + value.spacing, value.columns
         self.frame:SetAlpha((value.opacityPct or 100) / 100)
         for index = 1, 10 do
@@ -336,6 +342,7 @@ end
             button.icon:ClearAllPoints()
             button.icon:SetPoint("TOPLEFT", button, "TOPLEFT", inset, -inset)
             button.icon:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -inset, inset)
+            if autocastResized and button.autocastReady then button.autocast:SetScale(autocastScale) end
             button.hotkey:SetWidth(size)
         end
         self.title:SetWidth(value.barWidth); return true
