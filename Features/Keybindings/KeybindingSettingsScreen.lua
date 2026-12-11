@@ -6,7 +6,7 @@ Bars.Modules.KeybindingSettings = Keybindings
 function Keybindings.Create(parent, host, ownerView)
     local frame = UI.CreateContainer(nil, parent)
     frame:SetAllPoints(parent); frame.bootyTextSizeDelta = -2
-    local page = UI.CreateResponsiveCanvas(frame, "BootyActionBarsKeybindingsScroll", true)
+    local page = UI.CreateResponsiveCanvas(frame, (ownerView.ControlPrefix or "BootyActionBars") .. "KeybindingsScroll", true)
     local view = {frame = frame, canvas = page}
     local function Complete(ok, failure)
         if ownerView.Complete then return ownerView.Complete(ok, failure) end
@@ -25,7 +25,7 @@ function Keybindings.Create(parent, host, ownerView)
     assign:SetScript("OnClick", function()
         local editor = Bars.APIs.BindingEditor
         if editor and editor.IsEditing() then Complete(editor.Save())
-        else Complete(Bars.APIs.Bindings.SetBindingEditing(true)) end
+        else Complete(Bars.APIs.Bindings.SetBindingEditing(true, frame)) end
     end)
     cancel:SetScript("OnClick", function()
         local editor = Bars.APIs.BindingEditor; if editor then Complete(editor.Cancel()) end
@@ -39,7 +39,6 @@ function Keybindings.Create(parent, host, ownerView)
     view.bindingButton, view.bindingSaveButton, view.bindingCancelButton = assign, assign, cancel
     view.bindingClearButton, view.bindingStatus = clear, status
     view.actions, view.help = {assign, cancel, clear}, help
-    Bars.APIs.BindingEditor.SetControls(view.actions)
     local function Text(label, top, width)
         label:ClearAllPoints(); label:SetPoint("TOPLEFT", page, "TOPLEFT", 16, -top)
         label:SetWidth(width); label:SetHeight(UI.MeasureTextHeight(label, width))
@@ -84,7 +83,7 @@ function Keybindings.Create(parent, host, ownerView)
     view.RefreshBindings = view.Refresh
     local function Cleanup()
         local editor = Bars.APIs.BindingEditor
-        if editor and editor.IsEditing() then
+        if editor and editor.IsEditing() and editor.IsOwnedBy(frame) then
             local ok, failure = editor.Cancel(); if not ok and failure then host.Print(failure) end
             return ok, failure
         end
@@ -93,6 +92,11 @@ function Keybindings.Create(parent, host, ownerView)
     frame:SetScript("OnHide", Cleanup)
     function view:Show()
         if not Bars.APIs.Lifecycle.IsAvailable() then return false end
+        local editor = Bars.APIs.BindingEditor
+        if editor.IsEditing() and not editor.IsOwnedBy(frame) then
+            local ok,reason = editor.Cancel();if ok == false then return false,reason end
+        end
+        editor.SetControls(view.actions)
         frame:Show(); self:Refresh(); return true
     end
     function view:Hide() local ok, failure = Cleanup();if not ok then return false,failure end;frame:Hide();return true end

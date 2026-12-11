@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-dev.77 — 2026-12-11
+
+- Expose complete action, pet, form, utility, profile and keybinding pages directly in BootySuite Settings, including when ActionBars is hidden from the Suite menu.
+- Reuse domain settings operations with independent window controls and binding editor ownership.
+
 ## 0.1.0-dev.76 — 2026-12-11
 
 - Restore visible, clickable appearance sections in action, pet, form and utility bar settings after the Settings migration.

@@ -5,7 +5,7 @@ Bars.Modules.BindingCommands = Controller
 function Controller.Create(dependencies)
     local api = {}
 
-    function api.SetBindingEditing(enabled)
+    function api.SetBindingEditing(enabled, owner)
         local module = Bars.APIs.BindingEditor
         if not module then return false, "The binding editor is unavailable." end
         if not enabled then return module.Cancel() end
@@ -13,7 +13,7 @@ function Controller.Create(dependencies)
         if module.IsEditing() then return true end
         local ok, failure = Bars.APIs.Editor.End()
         if not ok then return false, failure end
-        ok, failure = module.Begin(dependencies.Settings.GetWindow())
+        ok, failure = module.Begin(owner or dependencies.Settings.GetWindow())
         if not ok then return false, failure end
         return true
     end

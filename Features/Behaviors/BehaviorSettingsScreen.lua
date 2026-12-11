@@ -132,7 +132,7 @@ function BehaviorSettings.Create(parent, context)
     end
     local function CreateModal()
         if view.modal then return end
-        local modal = UI.Window.CreateProjectConfirmation("BootyActionBarsBehaviorConfirmation", "Bar behavior", "Save", "link")
+        local modal = UI.Window.CreateProjectConfirmation((context.ControlPrefix or "BootyActionBars") .. "BehaviorConfirmation", "Bar behavior", "Save", "link")
         modal.bootyTextSizeDelta = -2
         view.modal = modal
         local placeholders = {}

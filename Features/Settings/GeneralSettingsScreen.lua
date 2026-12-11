@@ -6,7 +6,8 @@ Bars.Modules.GeneralSettings = General
 function General.Create(parent, host, ownerView)
     local frame = UI.CreateContainer(nil, parent)
     frame:SetAllPoints(parent); frame.bootyTextSizeDelta = -2
-    local page = UI.CreateResponsiveCanvas(frame, "BootyActionBarsGeneralScroll", true)
+    local prefix = ownerView.ControlPrefix or "BootyActionBars"
+    local page = UI.CreateResponsiveCanvas(frame, prefix .. "GeneralScroll", true)
     local view = {frame = frame, canvas = page, confirmationRevision = 0}
     local function Complete(ok, failure)
         if ownerView.Complete then return ownerView.Complete(ok, failure) end
@@ -61,7 +62,7 @@ function General.Create(parent, host, ownerView)
         onChanged = function() view:Refresh() end,
     })
     local nameLabel = UI.CreateComponentLabel(profileBody, "Profile name", "white")
-    local profileName = UI.CreateFramedEditBox(profileBody, "BootyActionBarsLayoutProfileName", 240)
+    local profileName = UI.CreateFramedEditBox(profileBody, prefix .. "LayoutProfileName", 240)
     profileName:SetMaxLetters(64); profileName:SetAutoFocus(false)
     profileName:SetScript("OnEditFocusGained", function()
         local editor = Bars.APIs.BindingEditor
@@ -80,7 +81,7 @@ function General.Create(parent, host, ownerView)
     local function Confirm(titleText, messageText, actionText, action)
         if not view.profileConfirm then
             view.profileConfirm = UI.Window.CreateProjectConfirmation(
-                "BootyActionBarsLayoutConfirmation", titleText, actionText, "archive")
+                prefix .. "LayoutConfirmation", titleText, actionText, "archive")
         end
         local confirmation = view.profileConfirm
         if UI.WindowStack then UI.WindowStack.SetOwner(confirmation, host.window or frame) end

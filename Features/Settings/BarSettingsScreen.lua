@@ -36,7 +36,8 @@ end
 function BarSettings.Create(parent, host, owner)
     local frame = UI.CreateContainer(nil, parent); frame:SetAllPoints(parent); frame.bootyTextSizeDelta = -2
     local right = UI.CreateContainer(nil, frame)
-    local canvas = UI.CreateResponsiveCanvas(right, "BootyActionBarsBarSettingsScroll", true)
+    local prefix = owner.ControlPrefix or "BootyActionBars"
+    local canvas = UI.CreateResponsiveCanvas(right, prefix .. "BarSettingsScroll", true)
     local view = {frame = frame, canvas = canvas, selected = "layout", selectedBar = 2, sliders = {}, checks = {}, rows = {}, sections = {}}
     local title = UI.CreateHeading(canvas, "Layout", 2, "gold")
     local description = UI.CreateComponentLabel(canvas, "", "white"); description:SetJustifyH("LEFT"); description:SetJustifyV("TOP")
@@ -182,7 +183,7 @@ function BarSettings.Create(parent, host, owner)
         local key, caption, minimum, maximum = definition[1], definition[2], definition[3], definition[4]
         if key == "scalePct" then Section("Appearance") end
         local row = UI.CreateContainer(nil, settings); row:SetHeight(44)
-        local slider = UI.Settings.CreateSlider(row, "BootyActionBarsLayout" .. key, 0, -15, caption, key, minimum, maximum, nil,
+        local slider = UI.Settings.CreateSlider(row, prefix .. "Layout" .. key, 0, -15, caption, key, minimum, maximum, nil,
             {ensure = function() end, get = function() local layout = GetLayout(); return layout and layout[key] or minimum end,
                 set = function(_, value)
                     local control = view.sliders[key]
@@ -199,6 +200,7 @@ function BarSettings.Create(parent, host, owner)
         end
     end
     local appearance = Bars.APIs.AppearanceSettings.Create(settings, {
+        ControlPrefix = prefix .. "Appearance",
         GetLayout = GetLayout, GetSelection = function() return view.selected end,
         SetPreference = SetPreference, Complete = Complete, IsAvailable = IsAvailable,
         ApplyGameDefaults = function() return Bars.APIs.Layout.ApplyGameButtonDefaults(view.selected) end,
@@ -220,12 +222,13 @@ function BarSettings.Create(parent, host, owner)
     for index = 2, table.getn(appearance.sections) do AddSection(appearance.sections[index]) end
     view.appearance = appearance
     local behaviors = Bars.APIs.BehaviorSettings.Create(canvas, {
+        ControlPrefix = prefix,
         GetSelection = function() return view.selected end, Complete = Complete,
         IsAvailable = function() return Bars.APIs.Lifecycle.IsAvailable() and Bars.APIs.Layout.GetMergeOwner(view.selected) == view.selected end,
         Prepare = function() return appearance:Close() end,
     })
     view.behaviors = behaviors
-    local utility = Utility and Bars.APIs.UtilitySettings.Create(canvas, {GetSelection = function() return view.selected end, Complete = Complete})
+    local utility = Utility and Bars.APIs.UtilitySettings.Create(canvas, {GetSelection = function() return view.selected end, Complete = Complete, ControlPrefix = prefix})
     view.utility, view.utilitySettings = utility, utility
     local function Place(region, width, top)
         region:ClearAllPoints(); region:SetPoint("TOPLEFT", canvas, "TOPLEFT", 12, -top); region:SetWidth(width)
@@ -248,9 +251,10 @@ function BarSettings.Create(parent, host, owner)
     end
     local function Measure(width)
         local usable = math.max(1, width - 24)
-        title:SetHeight(24); title:SetJustifyH("LEFT"); Place(title, usable, 8)
+        title:SetHeight(24); title:SetJustifyH("LEFT")
+        if owner.Embedded then title:Hide() else Place(title, usable, 8) end
         description:SetWidth(usable)
-        description:SetHeight(UI.MeasureTextHeight(description, usable)); local top = Place(description, usable, 40) + 16
+        description:SetHeight(UI.MeasureTextHeight(description, usable)); local top = Place(description, usable, owner.Embedded and 8 or 40) + 16
         if view.selected == "layout" then
             local height = Bars.APIs.AppearanceSettings.LayoutSection(toolSection, tools, 0, usable)
             tools:SetHeight(height); return Place(tools, usable, top) + 12

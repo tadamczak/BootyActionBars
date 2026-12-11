@@ -5,6 +5,7 @@ Bars.Modules.BindingEditor = BindingEditor
 local state = {editing = false, active = false, confirming = false, dirty = false, pendingCount = 0,
     conflictCount = 0, preview = "", message = "Bindings are unchanged until Save."}
 local service, capture, confirmation, selectedButton, observer, windowOwner, controls
+local subscribers = {}
 local Notify, CaptureKeys, EndMode, MouseInput
 
 local function Run(callback, first, second, third)
@@ -15,9 +16,17 @@ local function Run(callback, first, second, third)
     if result == false then return false, reason end
     return true
 end
+local function Observe()
+    local status = BindingEditor.GetStatus()
+    if observer then local ok,reason=Run(observer,status);if not ok then return false,reason end end
+    for _,callback in pairs(subscribers) do
+        local ok,reason=Run(callback,status);if not ok then return false,reason end
+    end
+    return true
+end
 local function Failure(reason)
     state.failure, state.message = tostring(reason), tostring(reason)
-    if observer then Run(observer, BindingEditor.GetStatus()) end
+    Observe()
     return false, reason
 end
 local function Summary()
@@ -54,10 +63,8 @@ Notify = function()
             .. ", button " .. state.index) or "Click an action button"
         capture.label:SetText(state.command and (label .. " - press a key, middle or side mouse button anywhere. Escape clears; right-click cancels selection.") or "Click an action button to assign a key.")
     end
-    if observer then
-        ok, failure = Run(observer, BindingEditor.GetStatus())
-        if not ok then return Failure(failure) end
-    end
+    ok, failure = Observe()
+    if not ok then return Failure(failure) end
     return true
 end
 local function RefreshVisibility()
@@ -213,6 +220,9 @@ CaptureKeys = function(enabled)
     return true
 end
 function BindingEditor.SetObserver(callback) observer = callback end
+function BindingEditor.Subscribe(owner,callback) subscribers[owner]=callback end
+function BindingEditor.Unsubscribe(owner) subscribers[owner]=nil end
+function BindingEditor.IsOwnedBy(owner) return windowOwner==owner end
 function BindingEditor.IsEditing() return state.editing end
 BindingEditor.IsActive = BindingEditor.IsEditing
 function BindingEditor.GetStatus() local snapshot = {}; for key, value in pairs(state) do snapshot[key] = value end; return snapshot end
@@ -356,6 +366,9 @@ Bars.APIs.BindingEditor = {
     CaptureMouseButton = BindingEditor.CaptureMouseButton,
     SetControls = BindingEditor.SetControls,
     SetObserver = BindingEditor.SetObserver,
+    Subscribe = BindingEditor.Subscribe,
+    Unsubscribe = BindingEditor.Unsubscribe,
+    IsOwnedBy = BindingEditor.IsOwnedBy,
     IsEditing = BindingEditor.IsEditing,
     Begin = BindingEditor.Begin,
     SetSelection = BindingEditor.SetSelection,

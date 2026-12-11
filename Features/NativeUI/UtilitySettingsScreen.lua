@@ -30,7 +30,7 @@ function Settings.Create(parent, context)
     for _, definition in ipairs({{"scalePct", "Scale (%)", 25, 500}, {"columns", "Columns", 1, 8}, {"spacing", "Spacing", 0, 20}}) do
         local key, caption, minimum, maximum = definition[1], definition[2], definition[3], definition[4]
         local item = UI.CreateContainer(nil, frame); item:SetHeight(44)
-        local slider = UI.Settings.CreateSlider(item, "BootyActionBarsUtility" .. key, 0, -15,
+        local slider = UI.Settings.CreateSlider(item, (context.ControlPrefix or "BootyActionBars") .. "Utility" .. key, 0, -15,
             caption, key, minimum, maximum, nil, {ensure = function() end,
                 get = function() return view.layout and view.layout[key] or minimum end,
                 set = function(_, value)
@@ -47,7 +47,7 @@ function Settings.Create(parent, context)
         table.insert(view.rows, item); table.insert(geometry.rows, item)
     end
     local appearance = Bars.APIs.AppearanceSettings.Create(frame, {
-        OnlyDecoration = true, ControlPrefix = "BootyActionBarsUtilityAppearance",
+        OnlyDecoration = true, ControlPrefix = (context.ControlPrefix or "BootyActionBars") .. "UtilityAppearance",
         GetSelection = context.GetSelection, GetLayout = function() return view.layout end,
         SetPreference = function(key, value) return Bars.APIs.Layout.SetUtilityPreference(context.GetSelection(), key, value) end,
         IsAvailable = Available, Complete = Complete})

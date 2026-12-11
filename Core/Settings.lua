@@ -17,5 +17,11 @@ local fields = {{
 function Bars.GetSettings()
     local store = Bars.Database.Ensure()
     if not store then return nil end
-    return {db = store, fields = fields}
+    local pages={{path={"Layout profiles"},value="general",integratedOnly=true},
+        {path={"Keybindings"},value="keybindings",integratedOnly=true}}
+    for _,item in ipairs(Bars.APIs.BarSettings.GetNavigationItems()) do
+        table.insert(pages,{path={"Action Bars",item.text},value=item.id,integratedOnly=true})
+    end
+    for _,page in ipairs(pages) do page.enabled=Bars.APIs.Lifecycle.IsAvailable end
+    return {db = store, fields = fields, pages = pages, CreatePageView = Bars.APIs.Settings.CreateSettingsPage}
 end

@@ -3,7 +3,8 @@ local UI = Bars.UI.ComponentsAPI
 local Overview = {}
 Bars.Modules.Overview = Overview
 local tabs = {{"general", "General"}, {"bars", "Action Bars"}, {"keybindings", "Keybindings"}}
-function Overview.Create(parent, host)
+function Overview.Create(parent, host, options)
+    options = options or {}
     local frame = UI.CreateContainer(nil, parent); frame:SetAllPoints(parent); frame.bootyTextSizeDelta = -2
     local header = UI.CreateToolbarSurface(frame, false, true)
     local heading = UI.CreateHeading(header, "BootyActionBars", 2, "gold", "groups")
@@ -23,7 +24,10 @@ function Overview.Create(parent, host)
             local cancelled, reason = utilities.CancelPending()
             if not cancelled then ok, failure = false, reason end
         end
-        if Bars.APIs.BindingEditor then
+        local bindingPanel = view.panels.keybindings
+        if Bars.APIs.BindingEditor and (Bars.APIs.BindingEditor.IsOwnedBy(nil)
+            or Bars.APIs.BindingEditor.IsOwnedBy(host.window)
+            or bindingPanel and Bars.APIs.BindingEditor.IsOwnedBy(bindingPanel.frame)) then
             local cancelled, reason = Bars.APIs.BindingEditor.Cancel()
             if not cancelled then ok, failure = false, failure and tostring(failure) .. " Binding cleanup: " .. tostring(reason) or reason end
         end
@@ -34,6 +38,8 @@ function Overview.Create(parent, host)
         Complete = view.Complete,
         RequestResize = function() return view:OnResize() end,
         GetUnlockControl = function() return view.editCheckbox end,
+        ControlPrefix = options.controlPrefix or "BootyActionBars",
+        Embedded = options.embedded == true,
     }
     local function Panel(id)
         if not view.panels[id] then
@@ -88,15 +94,18 @@ function Overview.Create(parent, host)
         UI.Settings.SetCheckboxEnabled(self.editCheckbox,Bars.APIs.Layout.IsLayoutUnlocked() or Bars.APIs.Lifecycle.IsAvailable() and Bars.APIs.Engine.IsActive()==true)
         local width, height = UI.GetFrameSpan(parent); width, height = math.max(1, width), math.max(1, height)
         frame:SetWidth(width); frame:SetHeight(height)
-        header:ClearAllPoints(); header:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0); header:SetWidth(width); header:SetHeight(36)
+        local headerHeight = options.embedded and 28 or 36
+        header:ClearAllPoints(); header:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0); header:SetWidth(width); header:SetHeight(headerHeight)
         heading:SetWidth(math.max(1, width - unlockRow:GetWidth() - 36))
         navigation:ClearAllPoints();navigation:SetPoint("TOPLEFT",frame,"TOPLEFT",0,-36)
         navigation:SetWidth(width);navigation:SetHeight(math.max(1,height-36))
-        local x,contentWidth=self.menu.Layout(width,math.max(1,height-36))
+        local x,contentWidth=0,width
+        if options.embedded then navigation:Hide();heading:Hide()
+        else x,contentWidth=self.menu.Layout(width,math.max(1,height-headerHeight)) end
         for id,node in pairs(nodes) do self.tabs[id]=node.menuControl end
-        body:ClearAllPoints();body:SetPoint("TOPLEFT",frame,"TOPLEFT",x,-36)
-        body:SetWidth(contentWidth);body:SetHeight(math.max(1,height-36))
-        local panel=CurrentPanel();if panel then panel:Layout(contentWidth,math.max(1,height-36)) end
+        body:ClearAllPoints();body:SetPoint("TOPLEFT",frame,"TOPLEFT",x,-headerHeight)
+        body:SetWidth(contentWidth);body:SetHeight(math.max(1,height-headerHeight))
+        local panel=CurrentPanel();if panel then panel:Layout(contentWidth,math.max(1,height-headerHeight)) end
     end
     function view:RefreshBindings()
         local panel = self.panels.keybindings; if panel and panel.frame:IsVisible() then panel:RefreshBindings() end
@@ -109,7 +118,10 @@ function Overview.Create(parent, host)
     end
     function view:Show()
         if not Bars.APIs.Lifecycle.IsAvailable() then return false end
-        frame:Show(); Panel(self.activeTab):Show(); self:OnResize(); return true
+        if options.embedded then Bars.APIs.BindingEditor.Subscribe(frame,view.BindingChanged) end
+        frame:Show()
+        local ok,reason=Panel(self.activeTab):Show();if ok==false then return false,reason end
+        self:OnResize(); return true
     end
     local function ClosePanels()
         local ok,reason=EndEditors();if not ok then return false,reason end
@@ -120,6 +132,7 @@ function Overview.Create(parent, host)
     end
     function view:Hide()
         local ok,reason=ClosePanels();if not ok then return false,reason end
+        if options.embedded then Bars.APIs.BindingEditor.Unsubscribe(frame) end
         self.closing=true;local hidden,failure=pcall(frame.Hide,frame);self.closing=nil
         if not hidden then frame:Show();error(failure,0) end
         return true
@@ -128,17 +141,24 @@ function Overview.Create(parent, host)
         if view.closing then return end
         local ok,closed,reason=pcall(ClosePanels)
         if not ok or closed==false then frame:Show();error(ok and reason or closed,0) end
+        if options.embedded then Bars.APIs.BindingEditor.Unsubscribe(frame) end
     end)
     frame:SetScript("OnShow", function() Panel(view.activeTab):Show(); view:OnResize() end)
-    if Bars.APIs.BindingEditor then Bars.APIs.BindingEditor.SetObserver(function()
+    function view.BindingChanged()
         local ok, failure = Bars.APIs.Layout.RestoreLayoutUnlock()
         if not ok and failure then host.Print(failure) end
         view:RefreshBindings()
-    end) end
+    end
+    if not options.embedded then Bars.APIs.BindingEditor.SetObserver(view.BindingChanged) end
     local api = {frame = frame}
     function api:IsVisible() return frame:IsVisible() end
     function api:SelectLayout() return view.menu.Select(nodes.bars.children[1]) end
     function api:SelectTab(id) return view:SelectTab(id) end
+    function api:SelectPage(id)
+        if id == "general" or id == "keybindings" then return view:SelectTab(id) end
+        for _,node in ipairs(nodes.bars.children) do if node.barID == id then return view.menu.Select(node) end end
+        return false,"Choose a listed settings page."
+    end
     function api:Show() return view:Show() end
     function api:Hide() return view:Hide() end
     function api:OnResize() return view:OnResize() end
