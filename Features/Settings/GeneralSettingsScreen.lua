@@ -6,7 +6,7 @@ Bars.Modules.GeneralSettings = General
 function General.Create(parent, host, ownerView)
     local frame = UI.CreateContainer(nil, parent)
     frame:SetAllPoints(parent); frame.bootyTextSizeDelta = -2
-    local page = UI.CreateResponsiveCanvas(frame, "BootyActionBarsGeneralScroll")
+    local page = UI.CreateResponsiveCanvas(frame, "BootyActionBarsGeneralScroll", true)
     local view = {frame = frame, canvas = page, confirmationRevision = 0}
     local function Complete(ok, failure)
         if ownerView.Complete then return ownerView.Complete(ok, failure) end

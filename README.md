@@ -11,7 +11,7 @@ BootyActionBars is an upcoming action bar addon for WoW 1.12. This early build i
 
 ## Installation
 
-Install `BootyActionBars` and `BootyLib` 1.1.0-dev.3 or later in `Interface/AddOns`, then restart the game. Keep your current action bar addon installed for this build.
+Install `BootyActionBars` and `BootyLib` 1.1.0-dev.6 or later in `Interface/AddOns`, then restart the game. Keep your current action bar addon installed for this build.
 
 Booty Suite is optional. When installed, it adds Action Bars and its settings to the shared Booty window. Otherwise, BootyActionBars has its own minimap icon and window.
 
@@ -21,7 +21,7 @@ Use BootyProfiler 1.1.0-dev.6 or newer when recording **All Addons**, so the nat
 
 Use `/bab` or `/bootyactionbars` to open Action Bars. Use `/bab settings` to open Settings.
 
-Standalone Settings contains **Profile** and **General**. Use **Profile → General** to add, save, load, delete or export named preference profiles. **General** lets you hide the standalone minimap icon; `/bab` still opens the window.
+Open **BootyActionBars → General** from Suite Settings, or choose **General** directly in standalone Settings. Use **Profile → General** to add, save, load, delete or export named preference profiles. This page includes **Hide minimap icon** for standalone use; `/bab` still opens the window.
 
 The addon starts with its bars off. Open **General** and check **Show BootyActionBars**, or use `/bab test on`. Uncheck it or use `/bab test off` to stop all its bars. Closing the Booty window keeps enabled bars working. Activation is saved separately from profiles. The window has a BootyActionBars heading and **General**, **Action Bars** and **Keybindings** pages in the left menu. Use the right-hand indicator to expand Action Bars. Reopening retains the selected bar page.
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-dev.74 — 2026-12-11
+
+- Group the shared BootyActionBars preferences under General and use slimmer scrollbars in the configuration view.
+
 ## 0.1.0-dev.73 — 2026-12-09
 
 - Retain the selected bar page when reopening configuration and remove unused navigation and section styling code.

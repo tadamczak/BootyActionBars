@@ -53,7 +53,7 @@ function Overview.Create(parent, host)
     view.navigationNodes=nodes
     local function CurrentPanel() return view.panels[view.activeTab] end
     view.menu=UI.CreateSettingsNavigation(navigation,roots,{
-        identityPrefix="actionbars:",inlineSections=false,isEnabled=function() return true end,
+        identityPrefix="actionbars:",selectBranch=true,isEnabled=function() return true end,
         beforeChange=function() return true end,
         getOffset=function() local p=CurrentPanel();return p and p:GetScrollOffset() or 0 end,
         setOffset=function(value) local p=CurrentPanel();if p then p:SetScrollOffset(value) end end,

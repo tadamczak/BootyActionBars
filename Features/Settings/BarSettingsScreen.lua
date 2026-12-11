@@ -36,7 +36,7 @@ end
 function BarSettings.Create(parent, host, owner)
     local frame = UI.CreateContainer(nil, parent); frame:SetAllPoints(parent); frame.bootyTextSizeDelta = -2
     local right = UI.CreateContainer(nil, frame)
-    local canvas = UI.CreateResponsiveCanvas(right, "BootyActionBarsBarSettingsScroll")
+    local canvas = UI.CreateResponsiveCanvas(right, "BootyActionBarsBarSettingsScroll", true)
     local view = {frame = frame, canvas = canvas, selected = "layout", selectedBar = 2, sliders = {}, checks = {}, rows = {}, sections = {}}
     local title = UI.CreateHeading(canvas, "Layout", 2, "gold")
     local description = UI.CreateComponentLabel(canvas, "", "white"); description:SetJustifyH("LEFT"); description:SetJustifyV("TOP")

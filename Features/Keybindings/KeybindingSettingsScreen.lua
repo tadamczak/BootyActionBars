@@ -6,7 +6,7 @@ Bars.Modules.KeybindingSettings = Keybindings
 function Keybindings.Create(parent, host, ownerView)
     local frame = UI.CreateContainer(nil, parent)
     frame:SetAllPoints(parent); frame.bootyTextSizeDelta = -2
-    local page = UI.CreateResponsiveCanvas(frame, "BootyActionBarsKeybindingsScroll")
+    local page = UI.CreateResponsiveCanvas(frame, "BootyActionBarsKeybindingsScroll", true)
     local view = {frame = frame, canvas = page}
     local function Complete(ok, failure)
         if ownerView.Complete then return ownerView.Complete(ok, failure) end
