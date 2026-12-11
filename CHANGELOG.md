@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-dev.76 — 2026-12-11
+
+- Restore visible, clickable appearance sections in action, pet, form and utility bar settings after the Settings migration.
+
 ## 0.1.0-dev.75 — 2026-12-11
 
 - Preserve the native pet autocast animation's projection when resizing icons or changing their inset, without restarting its animation.

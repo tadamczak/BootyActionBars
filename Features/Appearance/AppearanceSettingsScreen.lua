@@ -148,6 +148,8 @@ function Appearance.Section(parent, caption, context)
     local row = UI.CreateContainer(nil, parent); row:SetHeight(24)
     row.kind = "heading"
     row.control = UI.CreateSettingsSection(row, caption)
+    row.control:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
+    row.control:SetHeight(row:GetHeight())
     local expanded = context.Expanded == true
     Appearance.StyleAccordion(row.control)
     row.control:SetExpanded(expanded)
